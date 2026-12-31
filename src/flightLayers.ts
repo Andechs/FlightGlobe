@@ -1,25 +1,27 @@
 import type { FeatureCollection, LineString, Point } from 'geojson';
-import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, Map as MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl';
 import type { Tier } from './tiers';
 
 export const AIRPORT_LAYER = 'airports';
 export const AIRPORT_LABEL_LAYER = 'airport-labels';
+export const ROUTE_AIRPORT_LABEL_LAYER = 'route-airport-labels';
 export const ROUTE_HIT_LAYER = 'routes-hit';
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
+type SymbolLayout = SymbolLayerSpecification['layout'];
 const LABEL_FONT = ['Noto Sans Regular'];
-
-const airportFilter = (tier: Tier, always: string[]): FilterSpecification =>
-  ['any', ['<=', ['get', 'tier'], tier], ['in', ['get', 'iata'], ['literal', always]]];
 
 /** Blendet Flughäfen bis zur Größenstufe ein, dazu den gewählten und seine Ziele in jedem Maßstab. */
 export function showAirports(map: MapLibreMap, tier: Tier, selected: string | undefined, targets: string[]): void {
-  const filter = airportFilter(tier, selected ? [selected, ...targets] : []);
   const isSelected: ExpressionSpecification = ['==', ['get', 'iata'], selected ?? ''];
+  const onRoute: ExpressionSpecification = ['in', ['get', 'iata'], ['literal', selected ? [selected, ...targets] : []]];
+  const inTier: ExpressionSpecification = ['<=', ['get', 'tier'], tier];
+  const sortKey: ExpressionSpecification = ['case', isSelected, 0, ['get', 'tier']];
   map.setPaintProperty(AIRPORT_LAYER, 'circle-color', ['case', isSelected, '#ffb52e', '#ffffff']);
-  map.setLayoutProperty(AIRPORT_LABEL_LAYER, 'symbol-sort-key', ['case', isSelected, 0, ['get', 'tier']]);
-  map.setFilter(AIRPORT_LAYER, filter);
-  map.setFilter(AIRPORT_LABEL_LAYER, filter);
+  map.setLayoutProperty(ROUTE_AIRPORT_LABEL_LAYER, 'symbol-sort-key', sortKey);
+  map.setFilter(AIRPORT_LAYER, ['any', inTier, onRoute]);
+  map.setFilter(AIRPORT_LABEL_LAYER, ['all', inTier, ['!', onRoute]]);
+  map.setFilter(ROUTE_AIRPORT_LABEL_LAYER, onRoute);
 }
 
 const CASING_OPACITY = 0.45;
@@ -78,16 +80,21 @@ export function addFlightLayers(map: MapLibreMap): void {
       'circle-stroke-width': 1.5,
     },
   });
+  const text = { 'text-field': ['get', 'iata'], 'text-font': LABEL_FONT, 'text-size': 12 } satisfies SymbolLayout;
+  const paint = { 'text-color': '#ffffff', 'text-halo-color': '#7c2d12', 'text-halo-width': 1.5 };
   map.addLayer({
-    id: AIRPORT_LABEL_LAYER, type: 'symbol', source: 'airports',
+    id: AIRPORT_LABEL_LAYER, type: 'symbol', source: 'airports', paint,
+    layout: { ...text, 'text-offset': [0, 0.9], 'text-anchor': 'top', 'symbol-sort-key': ['get', 'tier'] },
+  });
+  // Codes an den Linien fallen nie weg: Sie suchen sich einen freien Platz um den Punkt und überlappen sonst.
+  map.addLayer({
+    id: ROUTE_AIRPORT_LABEL_LAYER, type: 'symbol', source: 'airports', paint, filter: ['literal', false],
     layout: {
-      'text-field': ['get', 'iata'],
-      'text-font': LABEL_FONT,
-      'text-size': 12,
-      'text-offset': [0, 0.9],
-      'text-anchor': 'top',
+      ...text,
+      'text-variable-anchor': ['top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'],
+      'text-radial-offset': 0.7,
+      'text-overlap': 'always',
     },
-    paint: { 'text-color': '#ffffff', 'text-halo-color': '#7c2d12', 'text-halo-width': 1.5 },
   });
 }
 

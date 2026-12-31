@@ -4,7 +4,8 @@ import { Map as MapLibreMap, NavigationControl, Popup, ScaleControl, setWorkerUr
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { loadBasemap, type BasemapId } from './basemap';
 import {
-  addFlightLayers, AIRPORT_LABEL_LAYER, AIRPORT_LAYER, highlightRoute, ROUTE_HIT_LAYER, setAirports, setRoutes, showAirports,
+  addFlightLayers, AIRPORT_LABEL_LAYER, AIRPORT_LAYER, highlightRoute, ROUTE_AIRPORT_LABEL_LAYER, ROUTE_HIT_LAYER, setAirports,
+  setRoutes, showAirports,
 } from './flightLayers';
 import { airportFeatures, distanceKm, pixelDistance, routeFeatures, routePaths, type RoutePath } from './geo';
 import type { Airport, Route, RouteProvider, RouteSource } from './model';
@@ -228,12 +229,20 @@ function routeAt(point: Point): Route | undefined {
     .reduce((a, b) => (b.distance < a.distance ? b : a)).route;
 }
 
-const AIRPORT_LAYERS = [AIRPORT_LAYER, AIRPORT_LABEL_LAYER];
+const AIRPORT_LAYERS = [AIRPORT_LAYER, AIRPORT_LABEL_LAYER, ROUTE_AIRPORT_LABEL_LAYER];
 
-/** Flughafen an dieser Bildschirmstelle, mit etwas Spielraum um den Punkt. */
-function airportAt({ x, y }: { x: number; y: number }): string | undefined {
-  const feature = map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: AIRPORT_LAYERS })[0];
-  return feature?.properties.iata as string | undefined;
+/** Flughafen an dieser Bildschirmstelle; bei dicht liegenden der mit dem nächsten Punkt. */
+function airportAt({ x, y }: Point, margin = 6): string | undefined {
+  const box: [[number, number], [number, number]] = [[x - margin, y - margin], [x + margin, y + margin]];
+  let nearest: { iata: string; distance: number } | undefined;
+  for (const { properties } of map.queryRenderedFeatures(box, { layers: AIRPORT_LAYERS })) {
+    const airport = airports.get(properties.iata as string);
+    if (!airport) continue;
+    const dot = map.project([airport.lon, airport.lat]);
+    const distance = Math.hypot(dot.x - x, dot.y - y);
+    if (!nearest || distance < nearest.distance) nearest = { iata: airport.iata, distance };
+  }
+  return nearest?.iata;
 }
 
 map.on('click', (event) => {
@@ -263,10 +272,10 @@ function popupContent(title: string, text: string): HTMLElement {
 const cityPopup = new Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'city' });
 map.on('mousemove', (event) => {
   if (!map.getLayer(AIRPORT_LAYER)) return;
-  const airport = map.queryRenderedFeatures(event.point, { layers: AIRPORT_LAYERS })[0];
-  const route = airport ?? map.queryRenderedFeatures(event.point, { layers: [ROUTE_HIT_LAYER] })[0];
+  const iata = airportAt(event.point, 0);
+  const route = iata ?? map.queryRenderedFeatures(event.point, { layers: [ROUTE_HIT_LAYER] })[0];
   map.getCanvas().style.cursor = route ? 'pointer' : '';
-  const position = airport && airports.get(airport.properties.iata as string);
+  const position = iata && airports.get(iata);
   if (!position) {
     cityPopup.remove();
     return;
