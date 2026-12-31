@@ -1,0 +1,296 @@
+import 'maplibre-gl/dist/maplibre-gl.css';
+import './style.css';
+import { Map as MapLibreMap, NavigationControl, Popup, ScaleControl, setWorkerUrl } from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { loadBasemap, type BasemapId } from './basemap';
+import {
+  addFlightLayers, AIRPORT_LABEL_LAYER, AIRPORT_LAYER, ROUTE_HIT_LAYER, setFlightData, showAirports,
+} from './flightLayers';
+import { airportFeatures, distanceKm, routeFeatures } from './geo';
+import type { Airport, Route, RouteProvider, RouteSource } from './model';
+import { routeApi } from './routeApi';
+import { visibleTier, type Tier } from './tiers';
+
+type View = 'globe' | 'mercator';
+
+setWorkerUrl(new URL(workerUrl, document.baseURI).href);
+
+const provider: RouteProvider = routeApi;
+
+const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const info = element('info');
+const notice = element('notice');
+const legend = element('legend');
+
+const SCALE_PIXELS = 100;
+
+const map = new MapLibreMap({
+  container: 'map',
+  style: { version: 8, sources: {}, layers: [] },
+  center: [10, 35],
+  zoom: 2,
+  hash: true,
+  attributionControl: { compact: true },
+});
+map.addControl(new NavigationControl({ visualizePitch: true }), 'bottom-right');
+map.addControl(new ScaleControl({ unit: 'metric', maxWidth: SCALE_PIXELS }), 'bottom-left');
+
+let view: View = 'globe';
+let basemapRequest = 0;
+let airports = new Map<string, Airport>();
+let routes: Route[] = [];
+let selected: string | undefined;
+let selectRequest = 0;
+let tier: Tier = 1;
+
+/** Der angeklickte Flughafen und seine Ziele bleiben in jedem Maßstab sichtbar. */
+function updateAirportFilter(): void {
+  if (!map.getLayer(AIRPORT_LAYER)) return;
+  showAirports(map, tier, selected, routes.map((r) => r.to));
+}
+
+/** Misst wie die Maßstabsleiste, damit die Stufen genau zu ihrer Anzeige passen. */
+function updateTier(): void {
+  const { clientWidth, clientHeight } = map.getContainer();
+  const left = map.unproject([(clientWidth - SCALE_PIXELS) / 2, clientHeight / 2]);
+  const right = map.unproject([(clientWidth + SCALE_PIXELS) / 2, clientHeight / 2]);
+  if (!left || !right) return;
+  const next = visibleTier(left.distanceTo(right) / 1000);
+  if (next === tier) return;
+  tier = next;
+  updateAirportFilter();
+}
+map.on('move', updateTier);
+map.on('projectiontransition', updateTier);
+
+function applyView(): void {
+  map.setProjection({ type: view });
+  map.setSky({ 'atmosphere-blend': view === 'globe' ? ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] : 0 });
+}
+
+function drawFlights(): void {
+  setFlightData(map, airportFeatures(airports.values()), routeFeatures(routes, airports));
+  updateAirportFilter();
+}
+
+async function showBasemap(id: BasemapId): Promise<void> {
+  const request = ++basemapRequest;
+  const { style, complete } = await loadBasemap(id);
+  if (request !== basemapRequest) return; // inzwischen wurde erneut umgeschaltet
+  map.once('style.load', () => {
+    applyView();
+    updateTier();
+    addFlightLayers(map);
+    drawFlights();
+  });
+  map.setStyle(style, { diff: false });
+  notice.hidden = complete;
+  notice.textContent = 'Der Kartendienst ist nicht erreichbar. Du siehst eine vereinfachte Karte.';
+}
+
+function line(tag: 'h2' | 'p' | 'li', text: string): HTMLElement {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function airlines(route: Route): string {
+  return route.airlines.map((a) => (a.seasonal ? `${a.name} (saisonal)` : a.name)).join(', ');
+}
+
+function kilometres(from: Airport, to: Airport): string {
+  return `${Math.round(distanceKm(from, to)).toLocaleString('de-DE')} km`;
+}
+
+function passengers({ pax, paxYear }: Airport): string {
+  return pax === undefined ? 'Passagierzahl unbekannt' : `${pax.toLocaleString('de-DE')} Passagiere (${paxYear})`;
+}
+
+function showInfo(...content: HTMLElement[]): void {
+  info.replaceChildren(...content);
+  info.hidden = content.length === 0;
+}
+
+async function select(iata: string | undefined, refresh = false): Promise<void> {
+  const request = ++selectRequest;
+  selected = iata;
+  routes = [];
+  drawFlights();
+  const airport = iata ? airports.get(iata) : undefined;
+  legend.hidden = true;
+  if (!airport) return showInfo();
+  const country = new Intl.DisplayNames('de', { type: 'region' }).of(airport.country) ?? airport.country;
+  const heading = [
+    line('h2', `${airport.name} (${airport.iata})`),
+    line('p', [airport.city, country].filter(Boolean).join(', ')),
+    line('p', passengers(airport)),
+  ];
+  showInfo(...heading, line('p', refresh ? 'Ziele werden neu eingelesen …' : 'Ziele werden geladen …'));
+  try {
+    const result = await provider.routesFrom(airport.iata, refresh);
+    if (request !== selectRequest) return; // inzwischen wurde etwas anderes gewählt
+    routes = result.routes.filter((r) => airports.has(r.to));
+    drawFlights();
+    legend.hidden = routes.length === 0;
+    showInfo(...heading, ...routeList(airport, result.source));
+  } catch (error) {
+    console.error(error);
+    if (request === selectRequest) {
+      showInfo(...heading, line('p', 'Die Ziele konnten gerade nicht geladen werden. Bitte später erneut versuchen.'));
+    }
+  }
+}
+
+function routeList(airport: Airport, source: RouteSource | undefined): HTMLElement[] {
+  const note = sourceNote(source);
+  if (!routes.length) return [line('p', 'Für diesen Flughafen sind keine Direktziele bekannt.'), ...note];
+  const list = document.createElement('ul');
+  const targets = routes
+    .map((route) => ({ route, to: airports.get(route.to)! }))
+    .sort((a, b) => cityName(a.to).localeCompare(cityName(b.to), 'de'));
+  for (const { route, to } of targets) {
+    const item = line('li', `${cityName(to)} (${to.iata}), ${kilometres(airport, to)}`);
+    item.append(line('p', airlines(route)));
+    list.append(item);
+  }
+  return [line('p', routes.length === 1 ? '1 Direktziel' : `${routes.length} Direktziele`), ...note, list];
+}
+
+function sourceNote(source: RouteSource | undefined): HTMLElement[] {
+  if (!source) return [];
+  const link = document.createElement('a');
+  link.href = source.url;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = source.label;
+  const note = line('p', 'Quelle: ');
+  note.className = 'source';
+  note.append(link, ` (CC BY-SA 4.0), eingelesen am ${source.retrieved}. Angaben ohne Gewähr.`);
+  return [note];
+}
+
+function showRoute(route: Route): void {
+  const from = airports.get(route.from)!;
+  const to = airports.get(route.to)!;
+  cityPopup.remove();
+  new Popup({ className: 'city' })
+    .setLngLat(map.unproject(lastClick))
+    .setDOMContent(popupContent(
+      `${cityName(from)} (${from.iata}) – ${cityName(to)} (${to.iata})`,
+      `${kilometres(from, to)}, ${airlines(route)}`,
+    ))
+    .addTo(map);
+}
+
+const AIRPORT_LAYERS = [AIRPORT_LAYER, AIRPORT_LABEL_LAYER];
+
+/** Flughafen an dieser Bildschirmstelle, mit etwas Spielraum um den Punkt. */
+function airportAt({ x, y }: { x: number; y: number }): string | undefined {
+  const feature = map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: AIRPORT_LAYERS })[0];
+  return feature?.properties.iata as string | undefined;
+}
+
+let lastClick: [number, number] = [0, 0];
+
+map.on('click', (event) => {
+  if (!map.getLayer(AIRPORT_LAYER)) return;
+  const { x, y } = event.point;
+  lastClick = [x, y];
+  const iata = airportAt(event.point);
+  if (iata) {
+    void select(iata);
+    return;
+  }
+  const hit = map.queryRenderedFeatures(event.point, { layers: [ROUTE_HIT_LAYER] })[0];
+  if (hit) {
+    const { from, to } = hit.properties;
+    const route = routes.find((r) => r.from === from && r.to === to);
+    if (route) return showRoute(route);
+  }
+  void select(undefined);
+});
+
+/** OurAirports ergänzt oft Gemeinde oder Übersetzung in Klammern: "Paris (Roissy-en-France)". */
+function cityName({ city, name }: Airport): string {
+  return city.replace(/\s*\(.*\)/, '') || name;
+}
+
+function popupContent(title: string, text: string): HTMLElement {
+  const content = document.createElement('div');
+  const strong = document.createElement('strong');
+  strong.textContent = title;
+  content.append(strong, line('p', text));
+  return content;
+}
+
+const cityPopup = new Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'city' });
+map.on('mousemove', (event) => {
+  if (!map.getLayer(AIRPORT_LAYER)) return;
+  const airport = map.queryRenderedFeatures(event.point, { layers: AIRPORT_LAYERS })[0];
+  const route = airport ?? map.queryRenderedFeatures(event.point, { layers: [ROUTE_HIT_LAYER] })[0];
+  map.getCanvas().style.cursor = route ? 'pointer' : '';
+  const position = airport && airports.get(airport.properties.iata as string);
+  if (!position) {
+    cityPopup.remove();
+    return;
+  }
+  cityPopup.setLngLat([position.lon, position.lat]).setDOMContent(popupContent(cityName(position), position.name)).addTo(map);
+});
+map.on('mouseout', () => cityPopup.remove());
+map.on('movestart', () => cityPopup.remove());
+
+const menu = element('menu');
+const menuItem = element<HTMLButtonElement>('menu-refresh');
+let menuAirport: string | undefined;
+
+function closeMenu(): void {
+  menu.hidden = true;
+}
+
+map.on('contextmenu', (event) => {
+  closeMenu();
+  menuAirport = map.getLayer(AIRPORT_LAYER) && airportAt(event.point);
+  const airport = menuAirport && airports.get(menuAirport);
+  if (!airport) return;
+  cityPopup.remove();
+  element('menu-title').textContent = `${cityName(airport)} (${airport.iata})`;
+  menu.hidden = false;
+  // Am Rand so verschieben, dass das Menü ganz im Fenster bleibt.
+  menu.style.left = `${Math.min(event.point.x, window.innerWidth - menu.offsetWidth - 8)}px`;
+  menu.style.top = `${Math.min(event.point.y, window.innerHeight - menu.offsetHeight - 8)}px`;
+  menuItem.focus();
+});
+menuItem.addEventListener('click', () => {
+  closeMenu();
+  void select(menuAirport, true);
+});
+map.on('movestart', closeMenu);
+document.addEventListener('pointerdown', (event) => {
+  if (!menu.contains(event.target as Node)) closeMenu();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeMenu();
+});
+
+element('view').addEventListener('change', (event) => {
+  view = (event.target as HTMLInputElement).value as View;
+  document.body.dataset.view = view;
+  if (map.isStyleLoaded() || map.getLayer(AIRPORT_LAYER)) applyView();
+  if (view === 'mercator') map.easeTo({ pitch: 0, bearing: 0 });
+});
+element('basemap').addEventListener('change', (event) => {
+  void showBasemap((event.target as HTMLInputElement).value as BasemapId);
+});
+
+void showBasemap('satellite');
+
+try {
+  const response = await fetch(`${import.meta.env.BASE_URL}data/airports.json`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const list = (await response.json()) as Airport[];
+  airports = new Map(list.map((a) => [a.iata, a]));
+  drawFlights();
+} catch (error) {
+  console.error(error);
+  showInfo(line('p', 'Die Flughäfen konnten nicht geladen werden.'));
+}

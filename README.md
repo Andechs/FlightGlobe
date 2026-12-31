@@ -1,2 +1,96 @@
 # FlightGlobe
 Find and visualize flight connections all over the world
+
+FlightGlobe zeigt Flughäfen und Flugverbindungen auf einem 3D-Globus oder einer 2D-Karte, wahlweise über
+Satellitenbildern oder einer Straßenkarte. Ein Klick auf einen Flughafen zeigt dessen Direktziele und die Airlines.
+
+> Die Strecken stammen aus Wikipedia. Sie sind kein Flugplan, können veraltet oder unvollständig sein und
+> enthalten keine Codeshares.
+
+## Starten
+
+Voraussetzung ist [Node.js](https://nodejs.org) 22.12 oder neuer. API-Schlüssel sind nicht nötig.
+
+```
+npm install
+npm run dev
+```
+
+Danach http://localhost:5173 öffnen.
+
+| Befehl | Zweck |
+| --- | --- |
+| `npm test` | Tests |
+| `npm run build` | Typprüfung und fertige Dateien in `dist/` |
+| `npm run update-airports` | Flughafenliste und Passagierzahlen neu laden |
+| `npm run prefetch-routes` | Ziele der 30 größten Flughäfen neu aus Wikipedia vorab einlesen |
+| `npm start` | Serverdienst für die Strecken (siehe unten) |
+
+## Welche Flughäfen wann erscheinen
+
+Maßgeblich sind die Passagiere pro Jahr und die Anzeige der Maßstabsleiste (`src/tiers.ts`):
+
+| Maßstabsleiste | Sichtbare Flughäfen |
+| --- | --- |
+| 1000 km und mehr | die 30 größten der Welt |
+| 500 und 300 km | zusätzlich ab 5 Mio. Passagieren |
+| 200 und 100 km | zusätzlich ab 1 Mio. (etwa wie Dortmund) oder groß ohne bekannte Zahl |
+| 50 km und weniger | alle |
+
+Korrekturen und Ergänzungen zu Wikidata stehen mit Quelle in `data/passengers.csv`.
+
+Der angeklickte Flughafen und seine Direktziele sind in jedem Maßstab sichtbar.
+
+## Strecken
+
+Die Direktziele stammen aus den Tabellen „Airlines and destinations“ der englischen Wikipedia. Frachtflüge sowie
+künftige, beendete und ausgesetzte Strecken bleiben außen vor.
+
+- Die 30 größten Flughäfen sind in `data/routes` vorab eingelesen.
+- Jeder andere wird beim ersten Klick eingelesen und danach aus dem Zwischenspeicher beantwortet.
+- Rechtsklick auf einen Flughafen und „Ziele und Airlines neu einlesen“ holt den aktuellen Stand. Das geht je
+  Flughafen höchstens alle zehn Minuten. Scheitert es, bleibt der alte Stand erhalten.
+
+Das erledigt ein kleiner Dienst in `server/` ohne weitere Abhängigkeiten. `npm run dev` bringt ihn mit.
+
+### Betrieb auf einem Server
+
+Der Webserver liefert `dist/` aus und leitet `/api/*` an den Dienst weiter. Dieser braucht Node.js ab 22.12, die
+Ordner `server/` und `data/` sowie ein beschreibbares Verzeichnis. Gestartet wird er mit `node server/server.mjs`.
+
+| Umgebungsvariable | Vorgabe | Bedeutung |
+| --- | --- | --- |
+| `PORT` | `8787` | Port |
+| `HOST` | `127.0.0.1` | Adresse, nur lokal erreichbar |
+| `CACHE_DIR` | `.cache/routes` | Zwischenspeicher, sollte Updates überdauern |
+| `WIKIPEDIA_USER_AGENT` | `airport-route-cache/1.0` | Kennung bei Wikipedia, am besten mit Kontaktadresse |
+
+Beispiel für Caddy:
+
+```
+flightglobe.example.org {
+    root * /var/www/flightglobe
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8787
+    }
+    handle {
+        file_server
+    }
+}
+```
+
+Eine andere Quelle implementiert `RouteProvider` aus `src/model.ts` und wird in `src/main.ts` als `provider`
+eingesetzt. API-Schlüssel gehören nicht in den Browser-Code und nicht ins Repository, sondern hinter einen eigenen Server.
+
+## Daten und Lizenzen
+
+Der Code steht unter der MIT-Lizenz. Für die Daten gelten eigene Bedingungen:
+
+| Daten | Quelle | Bedingungen |
+| --- | --- | --- |
+| Flughäfen | [OurAirports](https://ourairports.com/data/) | gemeinfrei |
+| Passagierzahlen | [Wikidata](https://www.wikidata.org), ergänzt aus Wikipedia (`data/passengers.csv`) | CC0; Einzelwerte aus Wikipedia |
+| Strecken (`data/routes`, Zwischenspeicher) | [Wikipedia](https://en.wikipedia.org), Artikel siehe `article` in jeder Datei | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), **nicht MIT** |
+| Satellitenbilder | [EOxCloudless 2025](https://cloudless.eox.at) | CC BY-NC-SA 4.0, **nur nichtkommerziell** |
+| Straßenkarte, Ortsnamen | [OpenFreeMap](https://openfreemap.org), OpenMapTiles, OpenStreetMap | Quellenangabe nötig |
+| Umrisse (Rückfallebene) | [Natural Earth](https://www.naturalearthdata.com) | gemeinfrei |

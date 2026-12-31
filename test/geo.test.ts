@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import airportList from '../public/data/airports.json';
+import { distanceKm, greatCircle, routeFeatures, unwrapPolygons } from '../src/geo';
+import type { Airport } from '../src/model';
+
+const airports = new Map((airportList as Airport[]).map((a) => [a.iata, a]));
+const get = (iata: string) => airports.get(iata)!;
+
+describe('greatCircle', () => {
+  it('verbindet Start und Ziel und führt FRA–LAX weit nach Norden', () => {
+    const line = greatCircle(get('FRA'), get('LAX'));
+    expect(line[0][0]).toBeCloseTo(get('FRA').lon);
+    expect(line.at(-1)![1]).toBeCloseTo(get('LAX').lat);
+    expect(Math.max(...line.map((p) => p[1]))).toBeGreaterThan(60);
+  });
+
+  it('springt an der Datumsgrenze nicht', () => {
+    const line = greatCircle(get('SYD'), get('LAX'));
+    for (let i = 1; i < line.length; i++) expect(Math.abs(line[i][0] - line[i - 1][0])).toBeLessThan(10);
+    expect(line.at(-1)![0]).toBeCloseTo(get('LAX').lon + 360);
+  });
+
+  it('kommt mit identischen Punkten zurecht', () => {
+    expect(greatCircle(get('FRA'), get('FRA')).flat().every(Number.isFinite)).toBe(true);
+  });
+});
+
+it('berechnet die Entfernung FRA–JFK', () => {
+  expect(distanceKm(get('FRA'), get('JFK'))).toBeGreaterThan(6150);
+  expect(distanceKm(get('FRA'), get('JFK'))).toBeLessThan(6250);
+});
+
+it('lässt Strecken zu unbekannten Flughäfen aus', () => {
+  const airlines = [{ name: 'Lufthansa', seasonal: true }];
+  const { features } = routeFeatures([{ from: 'FRA', to: 'JFK', airlines }, { from: 'FRA', to: '???', airlines }], airports);
+  expect(features.map((f) => f.properties)).toEqual([{ from: 'FRA', to: 'JFK', seasonal: true }]);
+});
+
+it('schneidet Flächen an der Datumsgrenze nicht quer über die Karte', () => {
+  const ring = [[170, 60], [180, 60], [-170, 65], [170, 70], [170, 60]];
+  const result = unwrapPolygons({
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }],
+  });
+  expect(result.features[0].geometry.coordinates[0]).toEqual([[170, 60], [180, 60], [190, 65], [170, 70], [170, 60]]);
+});
