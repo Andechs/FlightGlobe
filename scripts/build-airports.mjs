@@ -1,12 +1,13 @@
 // Erzeugt public/data/airports.json aus OurAirports (Flughäfen, gemeinfrei) und
 // Wikidata (Passagiere pro Jahr, CC0). data/passengers.csv hat Vorrang vor Wikidata.
 // Aufruf: npm run update-airports                                (lädt aktuelle Daten)
-//         npm run update-airports -- airports.csv wikidata.csv   (nimmt lokale CSV-Dateien)
+//         npm run update-airports -- airports.csv passagiere.csv titel.csv   (lokale Dateien)
 import { readFile, writeFile } from 'node:fs/promises';
 
 const SOURCE = 'https://davidmegginson.github.io/ourairports-data/airports.csv';
 const WIKIDATA = 'https://query.wikidata.org/sparql';
 const OVERRIDES = new URL('../data/passengers.csv', import.meta.url);
+const ARTICLES = new URL('../data/articles.json', import.meta.url);
 const TARGET = new URL('../public/data/airports.json', import.meta.url);
 
 function parseCsv(text) {
@@ -39,6 +40,19 @@ const QUERY = `SELECT ?iata ?value ?date WHERE {
   FILTER NOT EXISTS { ?st pq:P518 ?part }
 }`;
 
+const TITLES_QUERY = `SELECT ?iata ?title WHERE {
+  ?a wdt:P238 ?iata .
+  ?s schema:about ?a ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?title .
+}`;
+// Umbenannt am 18.08.2026, in Wikidata noch unter dem alten Code PBI.
+const ARTICLE_FIXES = { DJT: 'President Donald J. Trump International Airport' };
+
+const wikidata = (query) => ({
+  method: 'POST',
+  headers: { Accept: 'text/csv', 'User-Agent': 'airport-data-build/1.0' },
+  body: new URLSearchParams({ query }),
+});
+
 async function load(path, url, options) {
   if (path) return readFile(path, 'utf8');
   const response = await fetch(url, options);
@@ -63,13 +77,10 @@ function latestPassengers(rows) {
   return best;
 }
 
-const [airportsCsv, wikidataCsv, overridesCsv] = await Promise.all([
+const [airportsCsv, wikidataCsv, titlesCsv, overridesCsv] = await Promise.all([
   load(process.argv[2], SOURCE),
-  load(process.argv[3], WIKIDATA, {
-    method: 'POST',
-    headers: { Accept: 'text/csv', 'User-Agent': 'airport-data-build/1.0' },
-    body: new URLSearchParams({ query: QUERY }),
-  }),
+  load(process.argv[3], WIKIDATA, wikidata(QUERY)),
+  load(process.argv[4], WIKIDATA, wikidata(TITLES_QUERY)),
   readFile(OVERRIDES, 'utf8'),
 ]);
 const passengers = latestPassengers(parseCsv(wikidataCsv).slice(1));
@@ -79,6 +90,12 @@ for (const [iata, pax, year] of parseCsv(overridesCsv).slice(1)) {
 
 const [header, ...rows] = parseCsv(airportsCsv);
 const col = Object.fromEntries(header.map((name, i) => [name, i]));
+/** Titel des englischen Wikipedia-Artikels, auf den OurAirports verweist. */
+function linkedArticle(link) {
+  const match = /en\.(?:m\.)?wikipedia\.org\/wiki\/([^#?]+)/.exec(link);
+  return match ? decodeURIComponent(match[1]).replaceAll('_', ' ') : undefined;
+}
+
 const SIZES = { large_airport: 3, medium_airport: 2, small_airport: 1, seaplane_base: 1 };
 
 const airports = rows
@@ -98,4 +115,20 @@ const airports = rows
 
 if (airports.length < 1000) throw new Error(`Nur ${airports.length} Flughäfen gefunden, Datei bleibt unverändert.`);
 await writeFile(TARGET, '[\n' + airports.map((a) => JSON.stringify(a)).join(',\n') + '\n]\n');
+// Zuordnung Flughafen <-> Wikipedia-Artikel für den Server, nicht Teil der Web-App.
+// Wikidata ist genauer als die Verweise von OurAirports, solange ihr IATA-Code eindeutig ist.
+const links = new Map(rows.filter((r) => r[col.scheduled_service] === 'yes').map((r) => [r[col.iata_code], linkedArticle(r[col.wikipedia_link])]));
+const wikidataTitles = Map.groupBy(parseCsv(titlesCsv).slice(1), ([iata]) => iata);
+const article = {};
+const airportByTitle = {};
+for (const { iata } of airports) {
+  const titles = [...new Set((wikidataTitles.get(iata) ?? []).map((row) => row[1]))];
+  const link = links.get(iata);
+  const title = ARTICLE_FIXES[iata] ?? (titles.length === 1 ? titles[0] : link ?? titles.find((t) => t.includes('Airport')));
+  if (!title) continue;
+  article[iata] = title;
+  airportByTitle[title] = iata;
+  for (const other of titles) airportByTitle[other] ??= iata;
+}
+await writeFile(ARTICLES, `${JSON.stringify({ article, airportByTitle }).replaceAll('","', '",\n"')}\n`);
 console.log(`${airports.length} Flughäfen geschrieben, ${airports.filter((a) => a.pax !== undefined).length} mit Passagierzahl.`);

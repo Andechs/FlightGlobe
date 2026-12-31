@@ -22,14 +22,18 @@
         <label><input type="radio" name="basemap" value="satellite" checked /><span>Satellit</span></label>
         <label><input type="radio" name="basemap" value="streets" /><span>Straßenkarte</span></label>
       </fieldset>
-      <p class="legend">
-        <span style="--line: #ffb52e">Einzelflug</span>
-        <span style="--line: #5fd4ff">Codeshare</span>
+      <p id="hint">Klicke auf einen Flughafen, um seine Direktziele zu sehen.</p>
+      <p id="legend" hidden>
+        <span style="--line: #ffb52e">Ganzjährig</span>
+        <span style="--line: #5fd4ff">Nur saisonal/Charter</span>
       </p>
-      <p id="source"></p>
       <p id="notice" role="status" hidden></p>
       <section id="info" aria-live="polite" hidden></section>
     </main>
+    <div id="menu" role="menu" aria-labelledby="menu-title" hidden>
+      <p id="menu-title"></p>
+      <button id="menu-refresh" type="button" role="menuitem">Ziele und Airlines neu einlesen</button>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

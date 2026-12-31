@@ -1,0 +1,12 @@
+// Serverdienst für die Strecken. Die Web-App selbst liefert der Webserver aus dist/ aus.
+import { createServer } from 'node:http';
+import { createApi } from './api.mjs';
+import { createRouteStore } from './routeStore.mjs';
+
+const port = Number(process.env.PORT || 8787);
+const host = process.env.HOST || '127.0.0.1';
+const cacheDir = process.env.CACHE_DIR || '.cache/routes';
+
+const server = createServer(createApi(await createRouteStore(cacheDir)));
+server.listen(port, host, () => console.log(`FlightGlobe-Dienst auf http://${host}:${port}, Zwischenspeicher in ${cacheDir}`));
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { server.close(); server.closeAllConnections(); process.exit(0); });
