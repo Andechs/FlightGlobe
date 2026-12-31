@@ -1,2 +1,41 @@
 # FlightGlobe
 Find and visualize flight connections all over the world
+
+FlightGlobe zeigt Flughäfen und Flugverbindungen auf einem 3D-Globus oder einer 2D-Karte, wahlweise über
+Satellitenbildern oder einer Straßenkarte. Ein Klick auf einen Flughafen zeigt dessen Verbindungen.
+
+> Die Strecken sind derzeit Beispiele und kein echter Flugplan.
+
+## Starten
+
+Voraussetzung ist [Node.js](https://nodejs.org) 22.12 oder neuer. API-Schlüssel sind nicht nötig.
+
+```
+npm install
+npm run dev
+```
+
+Danach http://localhost:5173 öffnen.
+
+| Befehl | Zweck |
+| --- | --- |
+| `npm test` | Tests |
+| `npm run build` | Typprüfung und fertige Dateien in `dist/` |
+| `npm run update-airports` | Flughafenliste neu von OurAirports laden |
+
+## Streckenquelle austauschen
+
+Eine Quelle implementiert `RouteProvider` aus `src/model.ts` und wird in `src/main.ts` als `provider` eingesetzt.
+Jede Strecke trennt die durchführende Airline (`operating`) von den verkaufenden Airlines (`marketing`).
+API-Schlüssel gehören nicht in den Browser-Code und nicht ins Repository, sondern hinter einen eigenen Server.
+
+## Daten und Lizenzen
+
+Der Code steht unter der MIT-Lizenz. Für die Daten gelten eigene Bedingungen:
+
+| Daten | Quelle | Bedingungen |
+| --- | --- | --- |
+| Flughäfen | [OurAirports](https://ourairports.com/data/) | gemeinfrei |
+| Satellitenbilder | [EOxCloudless 2025](https://cloudless.eox.at) | CC BY-NC-SA 4.0, **nur nichtkommerziell** |
+| Straßenkarte, Ortsnamen | [OpenFreeMap](https://openfreemap.org), OpenMapTiles, OpenStreetMap | Quellenangabe nötig |
+| Umrisse (Rückfallebene) | [Natural Earth](https://www.naturalearthdata.com) | gemeinfrei |

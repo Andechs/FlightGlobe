@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FlightGlobe</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body data-view="globe">
+    <div id="map"></div>
+    <main class="panel">
+      <h1>FlightGlobe</h1>
+      <fieldset id="view">
+        <legend>Ansicht</legend>
+        <label><input type="radio" name="view" value="globe" checked /><span>3D-Globus</span></label>
+        <label><input type="radio" name="view" value="mercator" /><span>2D-Karte</span></label>
+      </fieldset>
+      <fieldset id="basemap">
+        <legend>Kartenbild</legend>
+        <label><input type="radio" name="basemap" value="satellite" checked /><span>Satellit</span></label>
+        <label><input type="radio" name="basemap" value="streets" /><span>Straßenkarte</span></label>
+      </fieldset>
+      <p class="legend">
+        <span style="--line: #ffb52e">Einzelflug</span>
+        <span style="--line: #5fd4ff">Codeshare</span>
+      </p>
+      <p id="source"></p>
+      <p id="notice" role="status" hidden></p>
+      <section id="info" aria-live="polite" hidden></section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
