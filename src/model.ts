@@ -7,8 +7,11 @@ export interface Airport {
   country: string;
   lon: number;
   lat: number;
-  /** 3 = groß, 2 = mittel, 1 = klein. */
+  /** Einstufung von OurAirports: 3 = groß, 2 = mittel, 1 = klein. Kassel zählt dort schon als groß. */
   size: 1 | 2 | 3;
+  /** Passagiere im Jahr paxYear; fehlt, wenn keine Zahl bekannt ist. */
+  pax?: number;
+  paxYear?: number;
 }
 
 /** Verbindung zwischen zwei Flughäfen; Flughäfen und Airlines als IATA-Codes. */

@@ -36,3 +36,7 @@ legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-pat
 }
 #notice { padding: 6px 8px; background: #fff0cc; border-radius: 6px; }
 #info { margin-top: 10px; padding-top: 10px; border-top: 1px solid #c6ced5; }
+
+.city { pointer-events: none; }
+.city .maplibregl-popup-content { padding: 5px 9px; font: 13px/1.3 system-ui, 'Segoe UI', sans-serif; }
+.city p { margin: 0; color: #4a5763; font-size: 12px; }

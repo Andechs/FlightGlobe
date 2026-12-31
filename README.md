@@ -21,7 +21,20 @@ Danach http://localhost:5173 öffnen.
 | --- | --- |
 | `npm test` | Tests |
 | `npm run build` | Typprüfung und fertige Dateien in `dist/` |
-| `npm run update-airports` | Flughafenliste neu von OurAirports laden |
+| `npm run update-airports` | Flughafenliste und Passagierzahlen neu laden |
+
+## Welche Flughäfen wann erscheinen
+
+Maßgeblich sind die Passagiere pro Jahr und die Anzeige der Maßstabsleiste (`src/tiers.ts`):
+
+| Maßstabsleiste | Sichtbare Flughäfen |
+| --- | --- |
+| 1000 km und mehr | die 30 größten der Welt |
+| 500 und 300 km | zusätzlich ab 5 Mio. Passagieren |
+| 200 und 100 km | zusätzlich ab 1 Mio. (etwa wie Dortmund) oder groß ohne bekannte Zahl |
+| 50 km und weniger | alle |
+
+Korrekturen und Ergänzungen zu Wikidata stehen mit Quelle in `data/passengers.csv`.
 
 ## Streckenquelle austauschen
 
@@ -36,6 +49,7 @@ Der Code steht unter der MIT-Lizenz. Für die Daten gelten eigene Bedingungen:
 | Daten | Quelle | Bedingungen |
 | --- | --- | --- |
 | Flughäfen | [OurAirports](https://ourairports.com/data/) | gemeinfrei |
+| Passagierzahlen | [Wikidata](https://www.wikidata.org), ergänzt aus Wikipedia (`data/passengers.csv`) | CC0; Einzelwerte aus Wikipedia |
 | Satellitenbilder | [EOxCloudless 2025](https://cloudless.eox.at) | CC BY-NC-SA 4.0, **nur nichtkommerziell** |
 | Straßenkarte, Ortsnamen | [OpenFreeMap](https://openfreemap.org), OpenMapTiles, OpenStreetMap | Quellenangabe nötig |
 | Umrisse (Rückfallebene) | [Natural Earth](https://www.naturalearthdata.com) | gemeinfrei |

@@ -1,5 +1,6 @@
 import type { Feature, FeatureCollection, LineString, MultiPolygon, Point, Polygon, Position } from 'geojson';
 import type { Airport, Route } from './model';
+import { airportTiers } from './tiers';
 
 const RAD = Math.PI / 180;
 const EARTH_RADIUS_KM = 6371;
@@ -46,9 +47,15 @@ export function greatCircle(a: LonLat, b: LonLat, stepDegrees = 2): Position[] {
 }
 
 export function airportFeatures(airports: Iterable<Airport>): FeatureCollection<Point> {
+  const list = [...airports];
+  const tiers = airportTiers(list);
   const features: Feature<Point>[] = [];
-  for (const { lon, lat, ...properties } of airports) {
-    features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties });
+  for (const { lon, lat, iata } of list) {
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [lon, lat] },
+      properties: { iata, tier: tiers.get(iata) },
+    });
   }
   return { type: 'FeatureCollection', features };
 }
