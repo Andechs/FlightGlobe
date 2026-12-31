@@ -14,21 +14,30 @@ export interface Airport {
   paxYear?: number;
 }
 
-/** Verbindung zwischen zwei Flughäfen; Flughäfen und Airlines als IATA-Codes. */
+/** Airline auf einer Strecke. */
+export interface RouteAirline {
+  name: string;
+  /** true, wenn sie die Strecke nur in der Saison oder als Charter fliegt. */
+  seasonal: boolean;
+}
+
+/** Direktverbindung zwischen zwei Flughäfen (IATA-Codes). */
 export interface Route {
   from: string;
   to: string;
-  /** Airline, die den Flug tatsächlich durchführt. */
-  operating: string;
-  /** Airlines, die den Flug unter eigener Nummer verkaufen (Codeshare). */
-  marketing: string[];
+  airlines: RouteAirline[];
 }
 
-/** Austauschbare Streckenquelle. Eine echte API implementiert dieselbe Schnittstelle. */
-export interface RouteProvider {
-  /** Wird in der Oberfläche angezeigt. */
+/** Herkunft der Strecken eines Flughafens, für die Quellenangabe. */
+export interface RouteSource {
   label: string;
-  /** true, wenn die Strecken nur Beispiele sind. */
-  sample: boolean;
-  loadRoutes(): Promise<Route[]>;
+  url: string;
+  /** Zeitpunkt des Einlesens, lesbar formatiert. */
+  retrieved: string;
+}
+
+/** Austauschbare Streckenquelle. Eine Flugdaten-API implementiert dieselbe Schnittstelle. */
+export interface RouteProvider {
+  /** Direktverbindungen ab einem Flughafen; leer, wenn keine bekannt sind. refresh umgeht den Zwischenspeicher. */
+  routesFrom(iata: string, refresh?: boolean): Promise<{ routes: Route[]; source?: RouteSource }>;
 }

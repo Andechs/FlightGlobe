@@ -1,5 +1,5 @@
 import type { FeatureCollection, LineString, Point } from 'geojson';
-import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import type { Tier } from './tiers';
 
 export const AIRPORT_LAYER = 'airports';
@@ -9,16 +9,21 @@ export const ROUTE_HIT_LAYER = 'routes-hit';
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 const LABEL_FONT = ['Noto Sans Regular'];
 
-const upTo = (tier: Tier): FilterSpecification => ['<=', ['get', 'tier'], tier];
+const airportFilter = (tier: Tier, always: string[]): FilterSpecification =>
+  ['any', ['<=', ['get', 'tier'], tier], ['in', ['get', 'iata'], ['literal', always]]];
 
-/** Blendet Flughäfen bis zur angegebenen Größenstufe ein. */
-export function showAirportsUpTo(map: MapLibreMap, tier: Tier): void {
-  map.setFilter(AIRPORT_LAYER, upTo(tier));
-  map.setFilter(AIRPORT_LABEL_LAYER, upTo(tier));
+/** Blendet Flughäfen bis zur Größenstufe ein, dazu den gewählten und seine Ziele in jedem Maßstab. */
+export function showAirports(map: MapLibreMap, tier: Tier, selected: string | undefined, targets: string[]): void {
+  const filter = airportFilter(tier, selected ? [selected, ...targets] : []);
+  const isSelected: ExpressionSpecification = ['==', ['get', 'iata'], selected ?? ''];
+  map.setPaintProperty(AIRPORT_LAYER, 'circle-color', ['case', isSelected, '#ffb52e', '#ffffff']);
+  map.setLayoutProperty(AIRPORT_LABEL_LAYER, 'symbol-sort-key', ['case', isSelected, 0, ['get', 'tier']]);
+  map.setFilter(AIRPORT_LAYER, filter);
+  map.setFilter(AIRPORT_LABEL_LAYER, filter);
 }
 
 /** Legt Quellen und Ebenen an. Nach jedem Wechsel des Kartenstils erneut nötig. */
-export function addFlightLayers(map: MapLibreMap, tier: Tier): void {
+export function addFlightLayers(map: MapLibreMap): void {
   map.addSource('routes', { type: 'geojson', data: EMPTY });
   map.addSource('airports', { type: 'geojson', data: EMPTY });
 
@@ -30,7 +35,7 @@ export function addFlightLayers(map: MapLibreMap, tier: Tier): void {
   map.addLayer({
     id: 'routes', type: 'line', source: 'routes',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ['case', ['get', 'codeshare'], '#5fd4ff', '#ffb52e'], 'line-width': 2 },
+    paint: { 'line-color': ['case', ['get', 'seasonal'], '#5fd4ff', '#ffb52e'], 'line-width': 2 },
   });
   // Unsichtbar und breit, damit sich dünne Linien gut anklicken lassen.
   map.addLayer({
@@ -38,7 +43,7 @@ export function addFlightLayers(map: MapLibreMap, tier: Tier): void {
     paint: { 'line-width': 14, 'line-opacity': 0 },
   });
   map.addLayer({
-    id: AIRPORT_LAYER, type: 'circle', source: 'airports', filter: upTo(tier),
+    id: AIRPORT_LAYER, type: 'circle', source: 'airports',
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 3, 5, 4, 10, 8],
       'circle-color': '#ffffff',
@@ -47,14 +52,13 @@ export function addFlightLayers(map: MapLibreMap, tier: Tier): void {
     },
   });
   map.addLayer({
-    id: AIRPORT_LABEL_LAYER, type: 'symbol', source: 'airports', filter: upTo(tier),
+    id: AIRPORT_LABEL_LAYER, type: 'symbol', source: 'airports',
     layout: {
       'text-field': ['get', 'iata'],
       'text-font': LABEL_FONT,
       'text-size': 12,
       'text-offset': [0, 0.9],
       'text-anchor': 'top',
-      'symbol-sort-key': ['get', 'tier'],
     },
     paint: { 'text-color': '#ffffff', 'text-halo-color': '#7c2d12', 'text-halo-width': 1.5 },
   });

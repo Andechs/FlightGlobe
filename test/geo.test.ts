@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import airportList from '../public/data/airports.json';
 import { distanceKm, greatCircle, routeFeatures, unwrapPolygons } from '../src/geo';
 import type { Airport } from '../src/model';
-import { sampleRoutes } from '../src/sampleRoutes';
 
 const airports = new Map((airportList as Airport[]).map((a) => [a.iata, a]));
 const get = (iata: string) => airports.get(iata)!;
@@ -31,10 +30,10 @@ it('berechnet die Entfernung FRA–JFK', () => {
   expect(distanceKm(get('FRA'), get('JFK'))).toBeLessThan(6250);
 });
 
-it('kennt alle Flughäfen der Beispielstrecken und lässt unbekannte aus', async () => {
-  const routes = await sampleRoutes.loadRoutes();
-  expect(routeFeatures(routes, airports).features).toHaveLength(routes.length);
-  expect(routeFeatures([{ from: 'FRA', to: '???', operating: 'LH', marketing: [] }], airports).features).toEqual([]);
+it('lässt Strecken zu unbekannten Flughäfen aus', () => {
+  const airlines = [{ name: 'Lufthansa', seasonal: true }];
+  const { features } = routeFeatures([{ from: 'FRA', to: 'JFK', airlines }, { from: 'FRA', to: '???', airlines }], airports);
+  expect(features.map((f) => f.properties)).toEqual([{ from: 'FRA', to: 'JFK', seasonal: true }]);
 });
 
 it('schneidet Flächen an der Datumsgrenze nicht quer über die Karte', () => {

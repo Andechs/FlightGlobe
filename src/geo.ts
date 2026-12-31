@@ -63,16 +63,16 @@ export function airportFeatures(airports: Iterable<Airport>): FeatureCollection<
 /** Strecken mit unbekanntem Flughafen werden ausgelassen. */
 export function routeFeatures(routes: Route[], airports: Map<string, Airport>): FeatureCollection<LineString> {
   const features: Feature<LineString>[] = [];
-  routes.forEach((route, index) => {
+  for (const route of routes) {
     const from = airports.get(route.from);
     const to = airports.get(route.to);
-    if (!from || !to) return;
+    if (!from || !to) continue;
     features.push({
       type: 'Feature',
       geometry: { type: 'LineString', coordinates: greatCircle(from, to) },
-      properties: { index, from: route.from, to: route.to, codeshare: route.marketing.length > 0 },
+      properties: { from: route.from, to: route.to, seasonal: route.airlines.every((a) => a.seasonal) },
     });
-  });
+  }
   return { type: 'FeatureCollection', features };
 }
 

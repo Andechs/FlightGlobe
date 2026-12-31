@@ -29,8 +29,11 @@ fieldset input:checked + span { background: #14507a; color: #fff; }
 fieldset input:focus-visible + span { outline: 3px solid #ffb52e; outline-offset: -3px; }
 legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.legend { display: flex; gap: 14px; }
-.legend span::before {
+.source { font-size: 12px; color: #4a5763; }
+li p { margin: 0 0 4px; font-size: 12px; color: #4a5763; }
+[hidden] { display: none !important; }
+#legend { display: flex; gap: 14px; }
+#legend span::before {
   content: ''; display: inline-block; width: 18px; height: 4px; margin-right: 5px;
   border-radius: 2px; vertical-align: middle; background: var(--line);
 }
@@ -40,3 +43,18 @@ legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-pat
 .city { pointer-events: none; }
 .city .maplibregl-popup-content { padding: 5px 9px; font: 13px/1.3 system-ui, 'Segoe UI', sans-serif; }
 .city p { margin: 0; color: #4a5763; font-size: 12px; }
+
+@media (max-width: 600px) {
+  .panel { max-height: 48dvh; }
+}
+
+#menu {
+  position: absolute; z-index: 3; padding: 6px;
+  background: #fff; border-radius: 8px; box-shadow: 0 2px 12px #0008;
+}
+#menu p { margin: 2px 8px 4px; font-size: 12px; color: #4a5763; }
+#menu button {
+  display: block; width: 100%; padding: 7px 8px; border: 0; border-radius: 5px;
+  background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+#menu button:hover, #menu button:focus-visible { background: #e3edf5; }
