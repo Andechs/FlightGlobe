@@ -39,7 +39,8 @@ Maßgeblich sind die Passagiere pro Jahr und die Anzeige der Maßstabsleiste (`s
 
 Korrekturen und Ergänzungen zu Wikidata stehen mit Quelle in `data/passengers.csv`.
 
-Der angeklickte Flughafen und seine Direktziele sind in jedem Maßstab sichtbar. Die Linien wachsen mit 1000 km pro
+Der angeklickte Flughafen und seine Direktziele sind samt Code in jedem Maßstab sichtbar, solange die
+Linien zu sehen sind. Die Linien wachsen mit 1000 km pro
 Sekunde vom Flughafen aus; sind Animationen im Betriebssystem abgeschaltet, erscheinen sie sofort.
 
 ## Strecken
