@@ -1,7 +1,7 @@
 // Erzeugt public/data/airports.json aus OurAirports (Flughäfen, gemeinfrei) und
 // Wikidata (Passagiere pro Jahr, CC0). data/passengers.csv hat Vorrang vor Wikidata.
 // Aufruf: npm run update-airports                                (lädt aktuelle Daten)
-//         npm run update-airports -- airports.csv passagiere.csv titel.csv   (lokale Dateien)
+//         npm run update-airports -- airports.csv passagiere.csv titel.csv webseiten.csv   (lokale Dateien)
 import { readFile, writeFile } from 'node:fs/promises';
 
 const SOURCE = 'https://davidmegginson.github.io/ourairports-data/airports.csv';
@@ -44,6 +44,11 @@ const TITLES_QUERY = `SELECT ?iata ?title WHERE {
   ?a wdt:P238 ?iata .
   ?s schema:about ?a ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?title .
 }`;
+const WEBSITES_QUERY = `SELECT ?iata ?url WHERE {
+  ?a wdt:P238 ?iata ; p:P856 ?st .
+  ?st ps:P856 ?url ; a wikibase:BestRank .
+  FILTER NOT EXISTS { ?st pq:P582 ?end }
+}`;
 // Umbenannt am 18.08.2026, in Wikidata noch unter dem alten Code PBI.
 const ARTICLE_FIXES = { DJT: 'President Donald J. Trump International Airport' };
 
@@ -77,15 +82,22 @@ function latestPassengers(rows) {
   return best;
 }
 
-const [airportsCsv, wikidataCsv, titlesCsv, overridesCsv] = await Promise.all([
+const [airportsCsv, wikidataCsv, titlesCsv, websitesCsv, overridesCsv] = await Promise.all([
   load(process.argv[2], SOURCE),
   load(process.argv[3], WIKIDATA, wikidata(QUERY)),
   load(process.argv[4], WIKIDATA, wikidata(TITLES_QUERY)),
+  load(process.argv[5], WIKIDATA, wikidata(WEBSITES_QUERY)),
   readFile(OVERRIDES, 'utf8'),
 ]);
 const passengers = latestPassengers(parseCsv(wikidataCsv).slice(1));
 for (const [iata, pax, year] of parseCsv(overridesCsv).slice(1)) {
   passengers.set(iata, { pax: Number(pax), paxYear: Number(year) });
+}
+
+/** Webseite je Flughafen; bei mehreren die kürzeste Adresse, das ist in der Regel die Startseite. */
+const websites = new Map();
+for (const [iata, url] of parseCsv(websitesCsv).slice(1)) {
+  if (/^https?:/.test(url) && url.length < (websites.get(iata)?.length ?? Infinity)) websites.set(iata, url);
 }
 
 const [header, ...rows] = parseCsv(airportsCsv);
@@ -110,6 +122,7 @@ const airports = rows
     size: SIZES[r[col.type]],
     pax: passengers.get(r[col.iata_code])?.pax,
     paxYear: passengers.get(r[col.iata_code])?.paxYear,
+    website: websites.get(r[col.iata_code]),
   }))
   .sort((a, b) => (a.iata < b.iata ? -1 : 1));
 

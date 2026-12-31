@@ -55,6 +55,19 @@ künftige, beendete und ausgesetzte Strecken bleiben außen vor.
 
 Das erledigt ein kleiner Dienst in `server/` ohne weitere Abhängigkeiten. `npm run dev` bringt ihn mit.
 
+### KI-Recherche
+
+Rechtsklick auf einen Flughafen und „Aktuelle Flugziele recherchieren“ lässt eine KI im Internet suchen, zuerst auf der
+Webseite des Flughafens. Gefundene Strecken erscheinen sofort als Linie, nach 20 Sekunden ist Schluss. Die Ergebnisse
+können Fehler enthalten und werden nicht gespeichert.
+
+Jeder Nutzer trägt dafür in den Einstellungen einen eigenen API-Schlüssel für Anthropic, OpenAI oder Google ein. Der
+Browser spricht direkt mit dem Anbieter; der Schlüssel liegt nur im Browser-Speicher (`flightglobe.ai`) und erreicht den
+Dienst nie. Setzt der Webserver eine Content-Security-Policy, muss `connect-src` die drei Anbieter erlauben:
+`https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com`.
+
+Anbieter, Modelle und Anfragen stehen in `src/aiProviders.ts`, die Webseiten der Flughäfen in `airports.json`.
+
 ### Betrieb auf einem Server
 
 Der Webserver liefert `dist/` aus und leitet `/api/*` an den Dienst weiter. Dieser braucht Node.js ab 22.12, die
@@ -98,6 +111,7 @@ Der Code steht unter der MIT-Lizenz. Für die Daten gelten eigene Bedingungen:
 | --- | --- | --- |
 | Flughäfen | [OurAirports](https://ourairports.com/data/) | gemeinfrei |
 | Passagierzahlen | [Wikidata](https://www.wikidata.org), ergänzt aus Wikipedia (`data/passengers.csv`) | CC0; Einzelwerte aus Wikipedia |
+| Webseiten der Flughäfen | [Wikidata](https://www.wikidata.org) | CC0 |
 | Strecken (`data/routes`, Zwischenspeicher) | [Wikipedia](https://en.wikipedia.org), Artikel siehe `article` in jeder Datei | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), **nicht MIT** |
 | Satellitenbilder | [EOxCloudless 2025](https://cloudless.eox.at) | CC BY-NC-SA 4.0, **nur nichtkommerziell** |
 | Straßenkarte, Ortsnamen | [OpenFreeMap](https://openfreemap.org), OpenMapTiles, OpenStreetMap | Quellenangabe nötig |

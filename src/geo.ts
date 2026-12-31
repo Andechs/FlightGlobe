@@ -95,6 +95,9 @@ export function partialLine({ km: total, points }: RoutePath, km: number): Posit
   return [...points.slice(0, index + 1), [x1 + (x2 - x1) * rest, y1 + (y2 - y1) * rest]];
 }
 
+/** Ohne Angabe zur Airline gilt eine Strecke als ganzjährig. */
+const isSeasonal = ({ airlines }: Route) => airlines.length > 0 && airlines.every((a) => a.seasonal);
+
 /** Linien, so weit wie sie gezeichnet sind: drawnKm nennt die Kilometer ab dem Start. */
 export function routeFeatures(paths: RoutePath[], drawnKm: (path: RoutePath) => number = () => Infinity): FeatureCollection<LineString> {
   return {
@@ -102,7 +105,7 @@ export function routeFeatures(paths: RoutePath[], drawnKm: (path: RoutePath) => 
     features: paths.map((path) => ({
       type: 'Feature',
       geometry: { type: 'LineString', coordinates: partialLine(path, drawnKm(path)) },
-      properties: { to: path.route.to, seasonal: path.route.airlines.every((a) => a.seasonal) },
+      properties: { to: path.route.to, seasonal: isSeasonal(path.route) },
     })),
   };
 }

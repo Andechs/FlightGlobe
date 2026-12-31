@@ -2,14 +2,16 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { Map as MapLibreMap, NavigationControl, Popup, ScaleControl, setWorkerUrl, type LngLat, type Point } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { researchRoutes, type AiAccess } from './aiResearch';
 import { loadBasemap, type BasemapId } from './basemap';
 import {
   addFlightLayers, AIRPORT_LABEL_LAYER, AIRPORT_LAYER, highlightRoute, ROUTE_AIRPORT_LABEL_LAYER, ROUTE_HIT_LAYER, setAirports,
   setRoutes, showAirports,
 } from './flightLayers';
 import { airportFeatures, distanceKm, mergeRoutes, pixelDistance, routeFeatures, routePaths, type RoutePath } from './geo';
-import type { Airport, ResearchEnd, Route, RouteProvider, RouteSource } from './model';
+import type { Airport, Route, RouteProvider, RouteSource } from './model';
 import { routeApi } from './routeApi';
+import { aiAccess, openSettings } from './settings';
 import { visibleTier, type Tier } from './tiers';
 
 type View = 'globe' | 'mercator';
@@ -48,7 +50,7 @@ let routePopup: Popup | undefined;
 let animationFrame = 0;
 /** Wann jede Strecke zu wachsen beginnt, nach Ziel. */
 let drawStart = new Map<string, number>();
-let research: AbortController | undefined;
+let researchCancel: AbortController | undefined;
 let selected: string | undefined;
 let selectRequest = 0;
 let tier: Tier = 1;
@@ -149,7 +151,7 @@ function showInfo(...content: HTMLElement[]): void {
 
 /** Räumt die bisherige Auswahl ab und wählt den Flughafen. Eine laufende Recherche endet. */
 function startSelection(airport: Airport | undefined): number {
-  research?.abort();
+  researchCancel?.abort();
   selected = airport?.iata;
   setActiveRoute(undefined);
   drawRoutes([]);
@@ -186,35 +188,74 @@ async function select(iata: string | undefined, refresh = false): Promise<void> 
   }
 }
 
-const RESEARCH_RESULT: Record<ResearchEnd, string> = {
+const RESEARCH_RESULT = {
   done: 'Recherche abgeschlossen.',
+  incomplete: 'Die KI hat vorzeitig aufgehört, die Liste kann unvollständig sein.',
   timeout: 'Recherche nach 20 Sekunden beendet, die Liste kann unvollständig sein.',
-  error: 'Die Recherche ist fehlgeschlagen. Bitte später erneut versuchen.',
-  busy: 'Gerade laufen zu viele Recherchen. Bitte gleich noch einmal versuchen.',
 };
 
-/** Recherchiert aktuelle Ziele und zeichnet jede Strecke ein, sobald sie gefunden ist. */
-async function researchRoutes(iata: string): Promise<void> {
+/** Sucht per KI nach aktuellen Zielen und zeichnet jede Strecke ein, sobald sie gefunden ist. */
+async function research(iata: string): Promise<void> {
   const airport = airports.get(iata);
   if (!airport) return;
+  const access = aiAccess();
+  if (!access) return openSettings('Für die Recherche brauchst du einen API-Schlüssel.');
   const request = startSelection(airport);
   const heading = airportHeading(airport);
   const found = new Map<string, Route>();
+  const sources = new Set<string>();
+  let suggestions = '';
   const show = (status: string) => {
     legend.hidden = paths.length === 0;
-    showInfo(...heading, line('p', status), ...(paths.length ? routeList(airport, undefined) : []));
+    showInfo(
+      ...heading, line('p', status),
+      ...(paths.length ? [...researchNote(access, sources, suggestions), ...routeList(airport, undefined)] : []),
+    );
   };
+  const running = 'Aktuelle Flugziele werden recherchiert …';
+  show(running);
   const controller = new AbortController();
-  research = controller;
-  show('Aktuelle Flugziele werden recherchiert …');
-  const end = await provider.research(iata, controller.signal, (route) => {
-    if (request !== selectRequest) return;
-    found.set(route.to, mergeRoutes(found.get(route.to), route));
-    drawRoutes(routePaths([...found.values()], airports));
-    show('Aktuelle Flugziele werden recherchiert …');
+  researchCancel = controller;
+  let status: string;
+  try {
+    const result = await researchRoutes(airport, access, controller.signal, {
+      route(route) {
+        if (request !== selectRequest || !airports.has(route.to)) return;
+        found.set(route.to, mergeRoutes(found.get(route.to), route));
+        drawRoutes(routePaths([...found.values()], airports));
+        show(running);
+      },
+      source: (url) => { if (/^https?:/.test(url)) sources.add(url); },
+      suggestions: (html) => { suggestions = html; },
+    });
+    status = result === 'done' && !paths.length ? 'Die Recherche hat keine Flugziele gefunden.' : RESEARCH_RESULT[result];
+  } catch (error) {
+    status = (error as Error).message;
+  }
+  if (request === selectRequest) show(status); // sonst wurde inzwischen etwas anderes gewählt
+}
+
+const MAX_SOURCES = 5;
+
+function researchNote(access: AiAccess, sources: Set<string>, suggestions: string): HTMLElement[] {
+  const note = line('p', `Von einer KI zusammengestellt (${access.model}), kann Fehler enthalten.`);
+  note.className = 'source';
+  [...sources].slice(0, MAX_SOURCES).forEach((url, i) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = new URL(url).hostname.replace(/^www\./, '');
+    note.append(i ? ', ' : ' Quellen: ', link);
   });
-  if (request !== selectRequest) return; // inzwischen wurde etwas anderes gewählt
-  show(end === 'done' && !paths.length ? 'Die Recherche hat keine Flugziele gefunden.' : RESEARCH_RESULT[end]);
+  if (!suggestions) return [note];
+  // Fremdes HTML: abgeschottet und ohne Skripte.
+  const frame = document.createElement('iframe');
+  frame.className = 'suggestions';
+  frame.title = 'Suchvorschläge von Google';
+  frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+  frame.srcdoc = suggestions;
+  return [note, frame];
 }
 
 function routeList(airport: Airport, source: RouteSource | undefined): HTMLElement[] {
@@ -226,7 +267,7 @@ function routeList(airport: Airport, source: RouteSource | undefined): HTMLEleme
     .sort((a, b) => cityName(a.to).localeCompare(cityName(b.to), 'de'));
   for (const { route, to } of targets) {
     const item = line('li', `${cityName(to)} (${to.iata}), ${kilometres(airport, to)}`);
-    item.append(line('p', airlines(route)));
+    if (route.airlines.length) item.append(line('p', airlines(route)));
     list.append(item);
   }
   return [line('p', paths.length === 1 ? '1 Direktziel' : `${paths.length} Direktziele`), ...note, list];
@@ -254,7 +295,7 @@ function showRoute(route: Route, position: LngLat): void {
     .setLngLat(position)
     .setDOMContent(popupContent(
       `${cityName(from)} (${from.iata}) – ${cityName(to)} (${to.iata})`,
-      `${kilometres(from, to)}, ${airlines(route)}`,
+      [kilometres(from, to), airlines(route)].filter(Boolean).join(', '),
     ))
     .addTo(map);
   routePopup = popup;
@@ -351,12 +392,10 @@ map.on('contextmenu', (event) => {
   menu.style.top = `${Math.min(event.point.y, window.innerHeight - menu.offsetHeight - 8)}px`;
   menuItem.focus();
 });
-const researchItem = element<HTMLButtonElement>('menu-research');
-researchItem.addEventListener('click', () => {
+element('menu-research').addEventListener('click', () => {
   closeMenu();
-  if (menuAirport) void researchRoutes(menuAirport);
+  if (menuAirport) void research(menuAirport);
 });
-provider.canResearch().then((available) => { researchItem.hidden = !available; }, console.error);
 menuItem.addEventListener('click', () => {
   closeMenu();
   void select(menuAirport, true);
