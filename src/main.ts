@@ -7,8 +7,8 @@ import {
   addFlightLayers, AIRPORT_LABEL_LAYER, AIRPORT_LAYER, highlightRoute, ROUTE_AIRPORT_LABEL_LAYER, ROUTE_HIT_LAYER, setAirports,
   setRoutes, showAirports,
 } from './flightLayers';
-import { airportFeatures, distanceKm, pixelDistance, routeFeatures, routePaths, type RoutePath } from './geo';
-import type { Airport, Route, RouteProvider, RouteSource } from './model';
+import { airportFeatures, distanceKm, mergeRoutes, pixelDistance, routeFeatures, routePaths, type RoutePath } from './geo';
+import type { Airport, ResearchEnd, Route, RouteProvider, RouteSource } from './model';
 import { routeApi } from './routeApi';
 import { visibleTier, type Tier } from './tiers';
 
@@ -46,7 +46,9 @@ let paths: RoutePath[] = [];
 let activeTarget: string | undefined;
 let routePopup: Popup | undefined;
 let animationFrame = 0;
-let drawnKm = Infinity;
+/** Wann jede Strecke zu wachsen beginnt, nach Ziel. */
+let drawStart = new Map<string, number>();
+let research: AbortController | undefined;
 let selected: string | undefined;
 let selectRequest = 0;
 let tier: Tier = 1;
@@ -76,22 +78,24 @@ function applyView(): void {
   map.setSky({ 'atmosphere-blend': view === 'globe' ? ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] : 0 });
 }
 
-/** Zeichnet die Linien ab dem Flughafen Stück für Stück, alle gleichzeitig und gleich schnell. */
+function drawnKm({ route }: RoutePath): number {
+  // Wer im Betriebssystem Animationen abgeschaltet hat, sieht die Linien sofort.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return Infinity;
+  return (Math.max(0, performance.now() - (drawStart.get(route.to) ?? 0)) / 1000) * DRAW_KM_PER_SECOND;
+}
+
+/** Zeichnet die Linien ab dem Flughafen Stück für Stück und gleich schnell. Schon gezeigte bleiben, wie sie sind. */
 function drawRoutes(newPaths: RoutePath[]): void {
   cancelAnimationFrame(animationFrame);
   paths = newPaths;
+  const now = performance.now();
+  drawStart = new Map(paths.map(({ route }) => [route.to, drawStart.get(route.to) ?? now]));
   updateAirportFilter();
-  const longest = Math.max(0, ...paths.map((p) => p.km));
-  // Wer im Betriebssystem Animationen abgeschaltet hat, sieht die Linien sofort.
-  const speed = matchMedia('(prefers-reduced-motion: reduce)').matches ? Infinity : DRAW_KM_PER_SECOND;
-  const start = performance.now();
-  drawnKm = 0;
-  const step = (now: number) => {
-    drawnKm = speed === Infinity ? Infinity : (Math.max(0, now - start) / 1000) * speed;
+  const step = () => {
     setRoutes(map, routeFeatures(paths, drawnKm));
-    if (drawnKm < longest) animationFrame = requestAnimationFrame(step);
+    if (paths.some((path) => drawnKm(path) < path.km)) animationFrame = requestAnimationFrame(step);
   };
-  step(start);
+  step();
 }
 
 function setActiveRoute(route: Route | undefined): void {
@@ -143,20 +147,30 @@ function showInfo(...content: HTMLElement[]): void {
   info.hidden = content.length === 0;
 }
 
-async function select(iata: string | undefined, refresh = false): Promise<void> {
-  const request = ++selectRequest;
-  selected = iata;
+/** Räumt die bisherige Auswahl ab und wählt den Flughafen. Eine laufende Recherche endet. */
+function startSelection(airport: Airport | undefined): number {
+  research?.abort();
+  selected = airport?.iata;
   setActiveRoute(undefined);
   drawRoutes([]);
-  const airport = iata ? airports.get(iata) : undefined;
   legend.hidden = true;
-  if (!airport) return showInfo();
+  return ++selectRequest;
+}
+
+function airportHeading(airport: Airport): HTMLElement[] {
   const country = new Intl.DisplayNames('de', { type: 'region' }).of(airport.country) ?? airport.country;
-  const heading = [
+  return [
     line('h2', `${airport.name} (${airport.iata})`),
     line('p', [airport.city, country].filter(Boolean).join(', ')),
     line('p', passengers(airport)),
   ];
+}
+
+async function select(iata: string | undefined, refresh = false): Promise<void> {
+  const airport = iata ? airports.get(iata) : undefined;
+  const request = startSelection(airport);
+  if (!airport) return showInfo();
+  const heading = airportHeading(airport);
   showInfo(...heading, line('p', refresh ? 'Ziele werden neu eingelesen …' : 'Ziele werden geladen …'));
   try {
     const result = await provider.routesFrom(airport.iata, refresh);
@@ -170,6 +184,37 @@ async function select(iata: string | undefined, refresh = false): Promise<void> 
       showInfo(...heading, line('p', 'Die Ziele konnten gerade nicht geladen werden. Bitte später erneut versuchen.'));
     }
   }
+}
+
+const RESEARCH_RESULT: Record<ResearchEnd, string> = {
+  done: 'Recherche abgeschlossen.',
+  timeout: 'Recherche nach 20 Sekunden beendet, die Liste kann unvollständig sein.',
+  error: 'Die Recherche ist fehlgeschlagen. Bitte später erneut versuchen.',
+  busy: 'Gerade laufen zu viele Recherchen. Bitte gleich noch einmal versuchen.',
+};
+
+/** Recherchiert aktuelle Ziele und zeichnet jede Strecke ein, sobald sie gefunden ist. */
+async function researchRoutes(iata: string): Promise<void> {
+  const airport = airports.get(iata);
+  if (!airport) return;
+  const request = startSelection(airport);
+  const heading = airportHeading(airport);
+  const found = new Map<string, Route>();
+  const show = (status: string) => {
+    legend.hidden = paths.length === 0;
+    showInfo(...heading, line('p', status), ...(paths.length ? routeList(airport, undefined) : []));
+  };
+  const controller = new AbortController();
+  research = controller;
+  show('Aktuelle Flugziele werden recherchiert …');
+  const end = await provider.research(iata, controller.signal, (route) => {
+    if (request !== selectRequest) return;
+    found.set(route.to, mergeRoutes(found.get(route.to), route));
+    drawRoutes(routePaths([...found.values()], airports));
+    show('Aktuelle Flugziele werden recherchiert …');
+  });
+  if (request !== selectRequest) return; // inzwischen wurde etwas anderes gewählt
+  show(end === 'done' && !paths.length ? 'Die Recherche hat keine Flugziele gefunden.' : RESEARCH_RESULT[end]);
 }
 
 function routeList(airport: Airport, source: RouteSource | undefined): HTMLElement[] {
@@ -306,6 +351,12 @@ map.on('contextmenu', (event) => {
   menu.style.top = `${Math.min(event.point.y, window.innerHeight - menu.offsetHeight - 8)}px`;
   menuItem.focus();
 });
+const researchItem = element<HTMLButtonElement>('menu-research');
+researchItem.addEventListener('click', () => {
+  closeMenu();
+  if (menuAirport) void researchRoutes(menuAirport);
+});
+provider.canResearch().then((available) => { researchItem.hidden = !available; }, console.error);
 menuItem.addEventListener('click', () => {
   closeMenu();
   void select(menuAirport, true);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import airportList from '../public/data/airports.json';
-import { distanceKm, greatCircle, partialLine, pixelDistance, routeFeatures, routePaths, unwrapPolygons } from '../src/geo';
+import { distanceKm, greatCircle, mergeRoutes, partialLine, pixelDistance, routeFeatures, routePaths, unwrapPolygons } from '../src/geo';
 import type { Airport } from '../src/model';
 
 const airports = new Map((airportList as Airport[]).map((a) => [a.iata, a]));
@@ -61,4 +61,10 @@ it('schneidet Flächen an der Datumsgrenze nicht quer über die Karte', () => {
     features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }],
   });
   expect(result.features[0].geometry.coordinates[0]).toEqual([[170, 60], [180, 60], [190, 65], [170, 70], [170, 60]]);
+});
+
+it('fasst mehrere Funde zum selben Ziel zusammen', () => {
+  const found = (name: string, seasonal: boolean) => ({ from: 'DTM', to: 'PMI', airlines: [{ name, seasonal }] });
+  const merged = mergeRoutes(mergeRoutes(found('Condor', true), found('Eurowings', true)), found('Condor', false));
+  expect(merged.airlines).toEqual([{ name: 'Condor', seasonal: false }, { name: 'Eurowings', seasonal: true }]);
 });
