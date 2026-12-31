@@ -22,20 +22,47 @@ export function showAirports(map: MapLibreMap, tier: Tier, selected: string | un
   map.setFilter(AIRPORT_LABEL_LAYER, filter);
 }
 
+const CASING_OPACITY = 0.45;
+/** Deckkraft der übrigen Linien, wenn eine angeklickt ist: 60 % transparent. */
+const DIMMED = 0.4;
+
+const routeFilter = (operator: '==' | '!=', to: string | undefined): FilterSpecification =>
+  [operator, ['get', 'to'], to ?? ''];
+
+/** Hebt die Strecke zum Ziel to hervor und blendet die anderen ab; undefined hebt das auf. */
+export function highlightRoute(map: MapLibreMap, to: string | undefined): void {
+  if (!map.getLayer('routes')) return;
+  const factor = to ? DIMMED : 1;
+  for (const id of ['routes', 'routes-casing']) map.setFilter(id, routeFilter('!=', to));
+  for (const id of ['route-active', 'route-active-casing']) map.setFilter(id, routeFilter('==', to));
+  map.setPaintProperty('routes', 'line-opacity', factor);
+  map.setPaintProperty('routes-casing', 'line-opacity', CASING_OPACITY * factor);
+}
+
 /** Legt Quellen und Ebenen an. Nach jedem Wechsel des Kartenstils erneut nötig. */
 export function addFlightLayers(map: MapLibreMap): void {
   map.addSource('routes', { type: 'geojson', data: EMPTY });
   map.addSource('airports', { type: 'geojson', data: EMPTY });
 
+  const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
+  const color: ExpressionSpecification = ['case', ['get', 'seasonal'], '#5fd4ff', '#ffb52e'];
+  const nothing = routeFilter('==', undefined);
+  // Der dunkle Rand liegt unter der Linie und steht auf jeder Seite 1 Pixel über.
   map.addLayer({
-    id: 'routes-casing', type: 'line', source: 'routes',
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#1a1204', 'line-width': 4, 'line-opacity': 0.45 },
+    id: 'routes-casing', type: 'line', source: 'routes', layout,
+    paint: { 'line-color': '#1a1204', 'line-width': 3, 'line-opacity': CASING_OPACITY },
   });
   map.addLayer({
-    id: 'routes', type: 'line', source: 'routes',
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ['case', ['get', 'seasonal'], '#5fd4ff', '#ffb52e'], 'line-width': 2 },
+    id: 'routes', type: 'line', source: 'routes', layout,
+    paint: { 'line-color': color, 'line-width': 1 },
+  });
+  map.addLayer({
+    id: 'route-active-casing', type: 'line', source: 'routes', layout, filter: nothing,
+    paint: { 'line-color': '#1a1204', 'line-width': 4, 'line-opacity': CASING_OPACITY },
+  });
+  map.addLayer({
+    id: 'route-active', type: 'line', source: 'routes', layout, filter: nothing,
+    paint: { 'line-color': color, 'line-width': 2 },
   });
   // Unsichtbar und breit, damit sich dünne Linien gut anklicken lassen.
   map.addLayer({
@@ -64,11 +91,10 @@ export function addFlightLayers(map: MapLibreMap): void {
   });
 }
 
-export function setFlightData(
-  map: MapLibreMap,
-  airports: FeatureCollection<Point>,
-  routes: FeatureCollection<LineString>,
-): void {
+export function setAirports(map: MapLibreMap, airports: FeatureCollection<Point>): void {
   map.getSource<GeoJSONSource>('airports')?.setData(airports);
+}
+
+export function setRoutes(map: MapLibreMap, routes: FeatureCollection<LineString>): void {
   map.getSource<GeoJSONSource>('routes')?.setData(routes);
 }
