@@ -42,6 +42,12 @@ Eine Quelle implementiert `RouteProvider` aus `src/model.ts` und wird in `src/ma
 Jede Strecke trennt die durchführende Airline (`operating`) von den verkaufenden Airlines (`marketing`).
 API-Schlüssel gehören nicht in den Browser-Code und nicht ins Repository, sondern hinter einen eigenen Server.
 
+## Logo
+
+Das Logo liegt als SVG in `assets/logo/`: Symbol in Blau, Schwarz und Weiß sowie mit Schriftzug für hellen und dunklen
+Hintergrund. `public/favicon.svg` ist eine vereinfachte Fassung für kleine Größen. Der Schriftzug beruht auf der
+Schrift [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL Open Font License) und ist in Pfade umgewandelt.
+
 ## Daten und Lizenzen
 
 Der Code steht unter der MIT-Lizenz. Für die Daten gelten eigene Bedingungen:
