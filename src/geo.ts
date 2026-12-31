@@ -60,20 +60,57 @@ export function airportFeatures(airports: Iterable<Airport>): FeatureCollection<
   return { type: 'FeatureCollection', features };
 }
 
+/** Strecke mit fertig berechneter Linie. Die Punkte liegen in gleichen Abständen auf dem Großkreis. */
+export interface RoutePath {
+  route: Route;
+  km: number;
+  points: Position[];
+}
+
 /** Strecken mit unbekanntem Flughafen werden ausgelassen. */
-export function routeFeatures(routes: Route[], airports: Map<string, Airport>): FeatureCollection<LineString> {
-  const features: Feature<LineString>[] = [];
-  for (const route of routes) {
+export function routePaths(routes: Route[], airports: Map<string, Airport>): RoutePath[] {
+  return routes.flatMap((route) => {
     const from = airports.get(route.from);
     const to = airports.get(route.to);
-    if (!from || !to) continue;
-    features.push({
+    return from && to ? [{ route, km: distanceKm(from, to), points: greatCircle(from, to) }] : [];
+  });
+}
+
+/** Die ersten km Kilometer einer Linie. */
+export function partialLine({ km: total, points }: RoutePath, km: number): Position[] {
+  if (km >= total) return points;
+  const position = (Math.max(0, km) / total) * (points.length - 1);
+  const index = Math.floor(position);
+  const [[x1, y1], [x2, y2]] = [points[index], points[index + 1]];
+  const rest = position - index;
+  return [...points.slice(0, index + 1), [x1 + (x2 - x1) * rest, y1 + (y2 - y1) * rest]];
+}
+
+/** Linien, so weit wie sie nach km Kilometern ab dem Start gezeichnet sind. */
+export function routeFeatures(paths: RoutePath[], km = Infinity): FeatureCollection<LineString> {
+  return {
+    type: 'FeatureCollection',
+    features: paths.map((path) => ({
       type: 'Feature',
-      geometry: { type: 'LineString', coordinates: greatCircle(from, to) },
-      properties: { from: route.from, to: route.to, seasonal: route.airlines.every((a) => a.seasonal) },
-    });
+      geometry: { type: 'LineString', coordinates: partialLine(path, km) },
+      properties: { to: path.route.to, seasonal: path.route.airlines.every((a) => a.seasonal) },
+    })),
+  };
+}
+
+type Pixel = { x: number; y: number };
+
+/** Abstand eines Bildpunkts zu einer Linie aus Bildpunkten. */
+export function pixelDistance(point: Pixel, polyline: Pixel[]): number {
+  let best = Infinity;
+  for (let i = 1; i < polyline.length; i++) {
+    const a = polyline[i - 1];
+    const dx = polyline[i].x - a.x;
+    const dy = polyline[i].y - a.y;
+    const t = Math.min(1, Math.max(0, ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy));
   }
-  return { type: 'FeatureCollection', features };
+  return best;
 }
 
 /**

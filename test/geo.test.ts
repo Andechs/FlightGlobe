@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import airportList from '../public/data/airports.json';
-import { distanceKm, greatCircle, routeFeatures, unwrapPolygons } from '../src/geo';
+import { distanceKm, greatCircle, partialLine, pixelDistance, routeFeatures, routePaths, unwrapPolygons } from '../src/geo';
 import type { Airport } from '../src/model';
 
 const airports = new Map((airportList as Airport[]).map((a) => [a.iata, a]));
@@ -32,8 +32,26 @@ it('berechnet die Entfernung FRA–JFK', () => {
 
 it('lässt Strecken zu unbekannten Flughäfen aus', () => {
   const airlines = [{ name: 'Lufthansa', seasonal: true }];
-  const { features } = routeFeatures([{ from: 'FRA', to: 'JFK', airlines }, { from: 'FRA', to: '???', airlines }], airports);
-  expect(features.map((f) => f.properties)).toEqual([{ from: 'FRA', to: 'JFK', seasonal: true }]);
+  const paths = routePaths([{ from: 'FRA', to: 'JFK', airlines }, { from: 'FRA', to: '???', airlines }], airports);
+  expect(routeFeatures(paths).features.map((f) => f.properties)).toEqual([{ to: 'JFK', seasonal: true }]);
+});
+
+it('zeichnet Linien nur bis zur angegebenen Entfernung', () => {
+  const [path] = routePaths([{ from: 'FRA', to: 'JFK', airlines: [] }], airports);
+  const end = (km: number) => {
+    const [lon, lat] = partialLine(path, km).at(-1)!;
+    return distanceKm(get('FRA'), { lon, lat });
+  };
+  expect(end(0)).toBeCloseTo(0);
+  expect(end(1000)).toBeCloseTo(1000, -1);
+  expect(end(3500)).toBeCloseTo(3500, -1);
+  expect(partialLine(path, 99_999)).toBe(path.points);
+});
+
+it('misst den Abstand zu einer Linie auf dem Bildschirm', () => {
+  const polyline = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }];
+  expect(pixelDistance({ x: 5, y: 3 }, polyline)).toBe(3);
+  expect(pixelDistance({ x: 13, y: 14 }, polyline)).toBe(5);
 });
 
 it('schneidet Flächen an der Datumsgrenze nicht quer über die Karte', () => {

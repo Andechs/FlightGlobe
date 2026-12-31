@@ -1,12 +1,12 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
-import { Map as MapLibreMap, NavigationControl, Popup, ScaleControl, setWorkerUrl } from 'maplibre-gl';
+import { Map as MapLibreMap, NavigationControl, Popup, ScaleControl, setWorkerUrl, type LngLat, type Point } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { loadBasemap, type BasemapId } from './basemap';
 import {
-  addFlightLayers, AIRPORT_LABEL_LAYER, AIRPORT_LAYER, ROUTE_HIT_LAYER, setFlightData, showAirports,
+  addFlightLayers, AIRPORT_LABEL_LAYER, AIRPORT_LAYER, highlightRoute, ROUTE_HIT_LAYER, setAirports, setRoutes, showAirports,
 } from './flightLayers';
-import { airportFeatures, distanceKm, routeFeatures } from './geo';
+import { airportFeatures, distanceKm, pixelDistance, routeFeatures, routePaths, type RoutePath } from './geo';
 import type { Airport, Route, RouteProvider, RouteSource } from './model';
 import { routeApi } from './routeApi';
 import { visibleTier, type Tier } from './tiers';
@@ -23,6 +23,8 @@ const notice = element('notice');
 const legend = element('legend');
 
 const SCALE_PIXELS = 100;
+/** So schnell wachsen die Linien vom angeklickten Flughafen aus. */
+const DRAW_KM_PER_SECOND = 1000;
 
 const map = new MapLibreMap({
   container: 'map',
@@ -38,7 +40,12 @@ map.addControl(new ScaleControl({ unit: 'metric', maxWidth: SCALE_PIXELS }), 'bo
 let view: View = 'globe';
 let basemapRequest = 0;
 let airports = new Map<string, Airport>();
-let routes: Route[] = [];
+let paths: RoutePath[] = [];
+/** Ziel der angeklickten Strecke. */
+let activeTarget: string | undefined;
+let routePopup: Popup | undefined;
+let animationFrame = 0;
+let drawnKm = Infinity;
 let selected: string | undefined;
 let selectRequest = 0;
 let tier: Tier = 1;
@@ -46,7 +53,7 @@ let tier: Tier = 1;
 /** Der angeklickte Flughafen und seine Ziele bleiben in jedem Maßstab sichtbar. */
 function updateAirportFilter(): void {
   if (!map.getLayer(AIRPORT_LAYER)) return;
-  showAirports(map, tier, selected, routes.map((r) => r.to));
+  showAirports(map, tier, selected, paths.map((p) => p.route.to));
 }
 
 /** Misst wie die Maßstabsleiste, damit die Stufen genau zu ihrer Anzeige passen. */
@@ -68,9 +75,30 @@ function applyView(): void {
   map.setSky({ 'atmosphere-blend': view === 'globe' ? ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] : 0 });
 }
 
-function drawFlights(): void {
-  setFlightData(map, airportFeatures(airports.values()), routeFeatures(routes, airports));
+/** Zeichnet die Linien ab dem Flughafen Stück für Stück, alle gleichzeitig und gleich schnell. */
+function drawRoutes(newPaths: RoutePath[]): void {
+  cancelAnimationFrame(animationFrame);
+  paths = newPaths;
   updateAirportFilter();
+  const longest = Math.max(0, ...paths.map((p) => p.km));
+  // Wer im Betriebssystem Animationen abgeschaltet hat, sieht die Linien sofort.
+  const speed = matchMedia('(prefers-reduced-motion: reduce)').matches ? Infinity : DRAW_KM_PER_SECOND;
+  const start = performance.now();
+  drawnKm = 0;
+  const step = (now: number) => {
+    drawnKm = speed === Infinity ? Infinity : (Math.max(0, now - start) / 1000) * speed;
+    setRoutes(map, routeFeatures(paths, drawnKm));
+    if (drawnKm < longest) animationFrame = requestAnimationFrame(step);
+  };
+  step(start);
+}
+
+function setActiveRoute(route: Route | undefined): void {
+  activeTarget = route?.to;
+  highlightRoute(map, activeTarget);
+  const old = routePopup;
+  routePopup = undefined;
+  old?.remove();
 }
 
 async function showBasemap(id: BasemapId): Promise<void> {
@@ -81,7 +109,10 @@ async function showBasemap(id: BasemapId): Promise<void> {
     applyView();
     updateTier();
     addFlightLayers(map);
-    drawFlights();
+    setAirports(map, airportFeatures(airports.values()));
+    setRoutes(map, routeFeatures(paths, drawnKm));
+    updateAirportFilter();
+    highlightRoute(map, activeTarget);
   });
   map.setStyle(style, { diff: false });
   notice.hidden = complete;
@@ -114,8 +145,8 @@ function showInfo(...content: HTMLElement[]): void {
 async function select(iata: string | undefined, refresh = false): Promise<void> {
   const request = ++selectRequest;
   selected = iata;
-  routes = [];
-  drawFlights();
+  setActiveRoute(undefined);
+  drawRoutes([]);
   const airport = iata ? airports.get(iata) : undefined;
   legend.hidden = true;
   if (!airport) return showInfo();
@@ -129,9 +160,8 @@ async function select(iata: string | undefined, refresh = false): Promise<void> 
   try {
     const result = await provider.routesFrom(airport.iata, refresh);
     if (request !== selectRequest) return; // inzwischen wurde etwas anderes gewählt
-    routes = result.routes.filter((r) => airports.has(r.to));
-    drawFlights();
-    legend.hidden = routes.length === 0;
+    drawRoutes(routePaths(result.routes, airports));
+    legend.hidden = paths.length === 0;
     showInfo(...heading, ...routeList(airport, result.source));
   } catch (error) {
     console.error(error);
@@ -143,17 +173,17 @@ async function select(iata: string | undefined, refresh = false): Promise<void> 
 
 function routeList(airport: Airport, source: RouteSource | undefined): HTMLElement[] {
   const note = sourceNote(source);
-  if (!routes.length) return [line('p', 'Für diesen Flughafen sind keine Direktziele bekannt.'), ...note];
+  if (!paths.length) return [line('p', 'Für diesen Flughafen sind keine Direktziele bekannt.'), ...note];
   const list = document.createElement('ul');
-  const targets = routes
-    .map((route) => ({ route, to: airports.get(route.to)! }))
+  const targets = paths
+    .map(({ route }) => ({ route, to: airports.get(route.to)! }))
     .sort((a, b) => cityName(a.to).localeCompare(cityName(b.to), 'de'));
   for (const { route, to } of targets) {
     const item = line('li', `${cityName(to)} (${to.iata}), ${kilometres(airport, to)}`);
     item.append(line('p', airlines(route)));
     list.append(item);
   }
-  return [line('p', routes.length === 1 ? '1 Direktziel' : `${routes.length} Direktziele`), ...note, list];
+  return [line('p', paths.length === 1 ? '1 Direktziel' : `${paths.length} Direktziele`), ...note, list];
 }
 
 function sourceNote(source: RouteSource | undefined): HTMLElement[] {
@@ -169,17 +199,33 @@ function sourceNote(source: RouteSource | undefined): HTMLElement[] {
   return [note];
 }
 
-function showRoute(route: Route): void {
+function showRoute(route: Route, position: LngLat): void {
   const from = airports.get(route.from)!;
   const to = airports.get(route.to)!;
   cityPopup.remove();
-  new Popup({ className: 'city' })
-    .setLngLat(map.unproject(lastClick))
+  setActiveRoute(route);
+  const popup = new Popup({ className: 'city route', closeOnClick: false })
+    .setLngLat(position)
     .setDOMContent(popupContent(
       `${cityName(from)} (${from.iata}) – ${cityName(to)} (${to.iata})`,
       `${kilometres(from, to)}, ${airlines(route)}`,
     ))
     .addTo(map);
+  routePopup = popup;
+  // Das Schließkreuz hebt auch die Hervorhebung auf.
+  popup.on('close', () => {
+    if (routePopup === popup) setActiveRoute(undefined);
+  });
+}
+
+/** Die Strecke, die dem angeklickten Punkt am nächsten liegt. */
+function routeAt(point: Point): Route | undefined {
+  const hits = new Set(map.queryRenderedFeatures(point, { layers: [ROUTE_HIT_LAYER] }).map((f) => f.properties.to as string));
+  const candidates = paths.filter((p) => hits.has(p.route.to));
+  if (candidates.length < 2) return candidates[0]?.route;
+  return candidates
+    .map(({ route, points }) => ({ route, distance: pixelDistance(point, points.map(([lon, lat]) => map.project([lon, lat]))) }))
+    .reduce((a, b) => (b.distance < a.distance ? b : a)).route;
 }
 
 const AIRPORT_LAYERS = [AIRPORT_LAYER, AIRPORT_LABEL_LAYER];
@@ -190,24 +236,15 @@ function airportAt({ x, y }: { x: number; y: number }): string | undefined {
   return feature?.properties.iata as string | undefined;
 }
 
-let lastClick: [number, number] = [0, 0];
-
 map.on('click', (event) => {
   if (!map.getLayer(AIRPORT_LAYER)) return;
-  const { x, y } = event.point;
-  lastClick = [x, y];
   const iata = airportAt(event.point);
-  if (iata) {
-    void select(iata);
-    return;
-  }
-  const hit = map.queryRenderedFeatures(event.point, { layers: [ROUTE_HIT_LAYER] })[0];
-  if (hit) {
-    const { from, to } = hit.properties;
-    const route = routes.find((r) => r.from === from && r.to === to);
-    if (route) return showRoute(route);
-  }
-  void select(undefined);
+  const route = iata ? undefined : routeAt(event.point);
+  if (iata) void select(iata);
+  else if (route) showRoute(route, event.lngLat);
+  // Der erste Klick ins Leere hebt nur die Hervorhebung auf, der nächste schließt den Flughafen.
+  else if (activeTarget) setActiveRoute(undefined);
+  else void select(undefined);
 });
 
 /** OurAirports ergänzt oft Gemeinde oder Übersetzung in Klammern: "Paris (Roissy-en-France)". */
@@ -289,7 +326,8 @@ try {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const list = (await response.json()) as Airport[];
   airports = new Map(list.map((a) => [a.iata, a]));
-  drawFlights();
+  setAirports(map, airportFeatures(airports.values()));
+  updateAirportFilter();
 } catch (error) {
   console.error(error);
   showInfo(line('p', 'Die Flughäfen konnten nicht geladen werden.'));
