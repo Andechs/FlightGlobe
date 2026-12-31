@@ -12,6 +12,8 @@ export interface Airport {
   /** Passagiere im Jahr paxYear; fehlt, wenn keine Zahl bekannt ist. */
   pax?: number;
   paxYear?: number;
+  /** Eigene Webseite des Flughafens laut Wikidata. */
+  website?: string;
 }
 
 /** Airline auf einer Strecke. */

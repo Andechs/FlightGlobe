@@ -60,6 +60,15 @@ export function airportFeatures(airports: Iterable<Airport>): FeatureCollection<
   return { type: 'FeatureCollection', features };
 }
 
+/** Fasst zwei Funde zum selben Ziel zusammen. Ganzjährig schlägt saisonal, falls eine Airline beides nennt. */
+export function mergeRoutes(known: Route | undefined, found: Route): Route {
+  const airlines = new Map((known?.airlines ?? []).map((a) => [a.name, a]));
+  for (const { name, seasonal } of found.airlines) {
+    airlines.set(name, { name, seasonal: seasonal && (airlines.get(name)?.seasonal ?? true) });
+  }
+  return { ...found, airlines: [...airlines.values()] };
+}
+
 /** Strecke mit fertig berechneter Linie. Die Punkte liegen in gleichen Abständen auf dem Großkreis. */
 export interface RoutePath {
   route: Route;
@@ -86,14 +95,17 @@ export function partialLine({ km: total, points }: RoutePath, km: number): Posit
   return [...points.slice(0, index + 1), [x1 + (x2 - x1) * rest, y1 + (y2 - y1) * rest]];
 }
 
-/** Linien, so weit wie sie nach km Kilometern ab dem Start gezeichnet sind. */
-export function routeFeatures(paths: RoutePath[], km = Infinity): FeatureCollection<LineString> {
+/** Ohne Angabe zur Airline gilt eine Strecke als ganzjährig. */
+const isSeasonal = ({ airlines }: Route) => airlines.length > 0 && airlines.every((a) => a.seasonal);
+
+/** Linien, so weit wie sie gezeichnet sind: drawnKm nennt die Kilometer ab dem Start. */
+export function routeFeatures(paths: RoutePath[], drawnKm: (path: RoutePath) => number = () => Infinity): FeatureCollection<LineString> {
   return {
     type: 'FeatureCollection',
     features: paths.map((path) => ({
       type: 'Feature',
-      geometry: { type: 'LineString', coordinates: partialLine(path, km) },
-      properties: { to: path.route.to, seasonal: path.route.airlines.every((a) => a.seasonal) },
+      geometry: { type: 'LineString', coordinates: partialLine(path, drawnKm(path)) },
+      properties: { to: path.route.to, seasonal: isSeasonal(path.route) },
     })),
   };
 }
