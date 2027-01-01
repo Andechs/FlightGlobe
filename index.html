@@ -39,8 +39,8 @@
     </main>
     <div id="menu" role="menu" aria-labelledby="menu-title" hidden>
       <p id="menu-title"></p>
-      <button id="menu-refresh" type="button" role="menuitem">Ziele und Airlines neu einlesen</button>
-      <button id="menu-research" type="button" role="menuitem">Aktuelle Flugziele recherchieren</button>
+      <button id="menu-refresh" type="button" role="menuitem">Ziele und Airlines neu einlesen<small>Quelle: Wikipedia</small></button>
+      <button id="menu-research" type="button" role="menuitem">Aktuelle Flugziele recherchieren<small id="menu-model"></small><small id="menu-last"></small></button>
     </div>
     <dialog id="settings" aria-labelledby="settings-title">
       <form id="settings-form" autocomplete="off">
@@ -55,6 +55,7 @@
         <label class="check"><input type="checkbox" id="settings-remember" checked /> Schlüssel in diesem Browser merken, sonst nur bis zum Schließen des Tabs</label>
         <p class="source">
           Die Schlüssel bleiben in deinem Browser und gehen nur direkt an den jeweiligen Anbieter, nie an unseren Server.
+          Gefundene Ziele werden mit KI-Modell und Datum für alle Nutzer gespeichert, bei Google nur in deinem Browser.
           Andere Seiten unter <span id="settings-host"></span> könnten sie technisch auslesen. Nimm am besten einen eigenen
           Schlüssel mit niedrigem Ausgabenlimit.
         </p>
@@ -63,6 +64,15 @@
           <button id="settings-cancel" type="button">Abbrechen</button>
           <button type="submit" class="primary">Speichern</button>
         </div>
+      </form>
+    </dialog>
+    <dialog id="repeat" aria-labelledby="repeat-title">
+      <h2 id="repeat-title">Wirklich neu suchen?</h2>
+      <p id="repeat-text"></p>
+      <form method="dialog" class="buttons">
+        <button value="">Abbrechen</button>
+        <button value="search">Neu suchen</button>
+        <button value="stored" class="primary" autofocus>Gespeicherte Ziele anzeigen</button>
       </form>
     </dialog>
     <template id="settings-provider">

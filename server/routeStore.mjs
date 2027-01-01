@@ -1,7 +1,8 @@
 // Zwischenspeicher für Strecken: eine JSON-Datei je Flughafen.
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readJson, writeJson } from './jsonFile.mjs';
 import { fetchRoutes } from './wikipedia.mjs';
 
 const DATA = fileURLToPath(new URL('../data/', import.meta.url));
@@ -10,21 +11,6 @@ const REFRESH_INTERVAL_MS = 10 * 60_000;
 const MAX_WAITING = 20;
 
 export class BusyError extends Error {}
-
-async function readJson(path) {
-  try {
-    return JSON.parse(await readFile(path, 'utf8'));
-  } catch (error) {
-    if (error.code === 'ENOENT' || error instanceof SyntaxError) return undefined;
-    throw error;
-  }
-}
-
-/** Erst vollständig schreiben, dann umbenennen: Ein Abbruch hinterlässt keine halbe Datei. */
-async function writeJson(path, value) {
-  await writeFile(`${path}.tmp`, JSON.stringify(value));
-  await rename(`${path}.tmp`, path);
-}
 
 /**
  * cacheDir: beschreibbares Verzeichnis. Fehlt dort ein Flughafen, gelten die mitgelieferten
