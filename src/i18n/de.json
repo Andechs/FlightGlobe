@@ -141,5 +141,9 @@
   "requestChoose": "Sprache auswählen",
   "requestSend": "Anfragen",
   "requestSent": "Danke, deine Übersetzungsanfrage ist angekommen: {language}.",
-  "requestFailed": "Die Anfrage konnte nicht gesendet werden. Bitte später erneut versuchen."
+  "requestFailed": "Die Anfrage konnte nicht gesendet werden. Bitte später erneut versuchen.",
+  "tipMouse": "Tipp: Klicke mit der rechten Maustaste auf einen Flughafen, um sein Menü zu öffnen.",
+  "tipTouch": "Tipp: Halte den Finger länger auf einen Flughafen, um sein Menü zu öffnen.",
+  "tipMenu": "Dort kannst du die Flugziele neu einlesen oder per KI aktuelle Ziele recherchieren.",
+  "tipNever": "Diesen Hinweis nicht wieder anzeigen"
 }

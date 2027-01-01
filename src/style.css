@@ -92,6 +92,13 @@ dialog h2 { font-size: 18px; }
 #settings select { min-width: 0; padding: 5px 6px; border: 1px solid #8a97a3; border-radius: 6px; background: #fff; font: inherit; color: inherit; }
 #settings .seconds input { width: 64px; margin: 0 4px; }
 #settings-message:not(:empty) { position: sticky; top: 0; padding: 6px 8px; background: #fff0cc; border-radius: 6px; }
+#menu-tip {
+  position: absolute; z-index: 3; bottom: 56px; left: 50%; transform: translateX(-50%);
+  width: min(380px, calc(100vw - 24px)); padding: 12px 14px;
+  background: #fff; border: 2px solid #14507a; border-radius: 10px; box-shadow: 0 2px 12px #0006;
+}
+#menu-tip[hidden] { display: none; }
+#menu-tip p { margin: 0 0 8px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .buttons button { padding: 7px 12px; border: 1px solid #8a97a3; border-radius: 7px; background: #fff; font: inherit; color: inherit; cursor: pointer; }
 .buttons .primary { border-color: #14507a; background: #14507a; color: #fff; }
