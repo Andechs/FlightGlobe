@@ -1,4 +1,4 @@
-import type { FeatureCollection, LineString, Point } from 'geojson';
+import type { FeatureCollection, LineString, Point, Position } from 'geojson';
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, Map as MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl';
 import type { Tier } from './tiers';
 
@@ -47,6 +47,14 @@ export function addFlightLayers(map: MapLibreMap): void {
   map.addSource('airports', { type: 'geojson', data: EMPTY });
 
   const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
+  // Welle der laufenden KI-Recherche: ein klarer Ring in einem weichen Schein.
+  map.addSource('sonar', { type: 'geojson', data: EMPTY });
+  for (const [id, width, blur, opacity] of [['sonar-glow', 18, 14, 0.7], ['sonar', 2.5, 0.5, 1]] as const) {
+    map.addLayer({
+      id, type: 'line', source: 'sonar', layout,
+      paint: { 'line-color': '#1fb6ff', 'line-width': width, 'line-blur': blur, 'line-opacity': ['*', opacity, ['get', 'strength']] },
+    });
+  }
   const color: ExpressionSpecification = ['case', ['get', 'seasonal'], '#5fd4ff', '#ffb52e'];
   const nothing = routeFilter('==', undefined);
   // Der dunkle Rand liegt unter der Linie und steht auf jeder Seite 1 Pixel über.
@@ -104,4 +112,11 @@ export function setAirports(map: MapLibreMap, airports: FeatureCollection<Point>
 
 export function setRoutes(map: MapLibreMap, routes: FeatureCollection<LineString>): void {
   map.getSource<GeoJSONSource>('routes')?.setData(routes);
+}
+
+/** Zeigt die Welle der KI-Recherche; strength läuft beim Verblassen von 1 bis 0. Ohne Angaben verschwindet sie. */
+export function setSonar(map: MapLibreMap, ring?: Position[], strength = 0): void {
+  map.getSource<GeoJSONSource>('sonar')?.setData(ring
+    ? { type: 'Feature', geometry: { type: 'LineString', coordinates: ring }, properties: { strength } }
+    : EMPTY);
 }
