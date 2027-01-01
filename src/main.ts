@@ -15,6 +15,7 @@ import { routeApi } from './routeApi';
 import { isRecent } from '../server/recent.mjs';
 import { aiAccess, openSettings, researchSeconds } from './settings';
 import { visibleTier, type Tier } from './tiers';
+import { count, openUsage } from './usage';
 
 type View = 'globe' | 'mercator';
 
@@ -406,7 +407,10 @@ map.on('click', (event) => {
   if (!map.getLayer(AIRPORT_LAYER)) return;
   const iata = airportAt(event.point);
   const route = iata ? undefined : routeAt(event.point);
-  if (iata) void select(iata);
+  if (iata) {
+    count(iata);
+    void select(iata);
+  }
   else if (route) showRoute(route, event.lngLat);
   // Der erste Klick ins Leere hebt nur die Hervorhebung auf, der nächste schließt den Flughafen.
   else if (activeTarget) setActiveRoute(undefined);
@@ -500,6 +504,12 @@ element('basemap').addEventListener('change', (event) => {
   void showBasemap((event.target as HTMLInputElement).value as BasemapId);
 });
 
+element('usage-open').addEventListener('click', () => void openUsage((iata) => {
+  const airport = airports.get(iata);
+  return airport ? `${cityName(airport)} (${iata})` : iata;
+}));
+
+count();
 void showBasemap('satellite');
 
 try {

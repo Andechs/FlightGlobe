@@ -79,6 +79,12 @@ Dienst nie. Setzt der Webserver eine Content-Security-Policy, muss `connect-src`
 
 Anbieter, Modelle und Anfragen stehen in `src/aiProviders.ts`, die Webseiten der Flughäfen in `airports.json`.
 
+### Statistik
+
+Das Säulensymbol zeigt allen Besuchern die Aufrufe pro Tag und die meistgeklickten Flughäfen der letzten 30 Tage. Der
+Dienst speichert dafür nur Summen in `CACHE_DIR/usage/usage.json`, keine IP-Adressen und keine Cookies. Gezählt werden
+Aufrufe, nicht Besucher, und wer es darauf anlegt, kann die Zahlen hochtreiben.
+
 ### Betrieb auf einem Server
 
 Die Einstellungen zeigen Version und Datum des Deployments. Das Datum ist der Zeitpunkt von `npm run build`, deshalb
@@ -91,7 +97,7 @@ Ordner `server/` und `data/` sowie ein beschreibbares Verzeichnis. Gestartet wir
 | --- | --- | --- |
 | `PORT` | `8787` | Port |
 | `HOST` | `127.0.0.1` | Adresse, nur lokal erreichbar |
-| `CACHE_DIR` | `.cache/routes` | Zwischenspeicher und KI-Ergebnisse, sollte Updates überdauern |
+| `CACHE_DIR` | `.cache/routes` | Zwischenspeicher, KI-Ergebnisse und Zugriffszahlen, sollte Updates überdauern |
 | `WIKIPEDIA_USER_AGENT` | `airport-route-cache/1.0` | Kennung bei Wikipedia, am besten mit Kontaktadresse |
 
 Beispiel für Caddy:

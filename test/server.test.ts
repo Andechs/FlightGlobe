@@ -8,6 +8,7 @@ import { createApi } from '../server/api.mjs';
 import { isRecent } from '../server/recent.mjs';
 import { createResearchStore } from '../server/researchStore.mjs';
 import { createRouteStore } from '../server/routeStore.mjs';
+import { createUsageStore } from '../server/usageStore.mjs';
 
 const OLD = '2026-01-01T00:00:00.000Z';
 const answer = (iata: string, retrieved = OLD) => ({ iata, retrieved, article: 'X', routes: [] });
@@ -16,7 +17,7 @@ afterEach(() => close());
 
 async function start(load: (iata: string) => Promise<unknown>, options?: { maxPerHour: number }) {
   const cacheDir = await mkdtemp(join(tmpdir(), 'routes-'));
-  const server = createServer(createApi(await createRouteStore(cacheDir, load as never), await createResearchStore(join(cacheDir, 'research'), options)));
+  const server = createServer(createApi(await createRouteStore(cacheDir, load as never), await createResearchStore(join(cacheDir, 'research'), options), await createUsageStore(cacheDir)));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   close = () => server.close();
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/routes/`;
@@ -104,4 +105,30 @@ it('weist ungültige, fremde und zu viele KI-Ergebnisse ab', async () => {
 it('erkennt Recherchen, die weniger als drei Monate zurückliegen', () => {
   expect(isRecent('2026-10-02T10:00:00Z', new Date('2027-01-01T12:00:00Z'))).toBe(true);
   expect(isRecent('2026-09-30T10:00:00Z', new Date('2027-01-01T12:00:00Z'))).toBe(false);
+});
+
+it('zählt Aufrufe und Klicks, aber keine fremden oder unbekannten', async () => {
+  const call = await start(vi.fn());
+  await Promise.all([call('../usage', 'POST'), call('../usage', 'POST'), call('../usage/FRA', 'POST')]);
+  expect((await call('../usage', 'POST', undefined, { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403);
+  expect((await call('../usage/QQQ', 'POST')).status).toBe(404);
+  expect((await call('../usage', 'PUT')).status).toBe(405);
+  const usage = await (await call('../usage')).json();
+  expect(usage).toMatchObject({ total: 2, airports: [{ iata: 'FRA', count: 1 }] });
+  expect(usage.days).toHaveLength(30);
+  expect(usage.days.at(-1).visits).toBe(2);
+});
+
+it('behält die Zahlen nach einem Neustart und zeigt nur die letzten 30 Tage in deutscher Zeit', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'usage-'));
+  const at = (iso: string) => createUsageStore(dir, () => new Date(iso));
+  const first = await at('2026-12-31T23:30:00Z');
+  await Promise.all([first.countVisit(), first.countVisit(), first.countAirport('DTM')]);
+  const later = await at('2027-01-30T12:00:00Z');
+  expect(later.summary().days[0]).toEqual({ day: '2027-01-01', visits: 2 });
+  await later.countAirport('FRA');
+  const last = await at('2027-01-31T12:00:00Z');
+  await last.countVisit();
+  expect(last.summary()).toMatchObject({ since: '2027-01-01', total: 3, airports: [{ iata: 'FRA', count: 1 }] });
+  expect(last.summary().days.reduce((sum, d) => sum + d.visits, 0)).toBe(1);
 });

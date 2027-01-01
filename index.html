@@ -13,6 +13,11 @@
     <main class="panel">
       <header>
         <h1><img src="/logo.svg" alt="FlightGlobe" /></h1>
+        <button id="usage-open" type="button" aria-label="Statistik" title="Statistik">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 20v-6M12 20V4M19 20v-10" />
+          </svg>
+        </button>
         <button id="settings-open" type="button" aria-label="Einstellungen" title="Einstellungen">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" />
@@ -70,6 +75,11 @@
           <button type="submit" class="primary">Speichern</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="usage" aria-labelledby="usage-title">
+      <h2 id="usage-title">Statistik</h2>
+      <div id="usage-content" aria-live="polite"></div>
+      <form method="dialog" class="buttons"><button class="primary" autofocus>Schließen</button></form>
     </dialog>
     <dialog id="repeat" aria-labelledby="repeat-title">
       <h2 id="repeat-title">Wirklich neu suchen?</h2>

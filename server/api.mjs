@@ -2,6 +2,7 @@ import { InvalidError, LimitError } from './researchStore.mjs';
 import { BusyError } from './routeStore.mjs';
 
 const PATH = /^\/api\/(routes|research)\/([A-Z0-9]{3})(\/refresh)?$/;
+const USAGE_PATH = /^\/api\/usage(?:\/([A-Z0-9]{3}))?$/;
 const MAX_BODY = 200_000;
 
 async function readBody(request) {
@@ -25,14 +26,32 @@ async function readBody(request) {
  * POST /api/routes/FRA/refresh  neu aus Wikipedia einlesen
  * GET  /api/research/FRA        gespeicherte KI-Recherche oder null
  * PUT  /api/research/FRA        Ergebnis einer KI-Recherche speichern
+ * GET  /api/usage               Zugriffszahlen der letzten 30 Tage
+ * POST /api/usage               Aufruf der App zählen
+ * POST /api/usage/FRA           Klick auf einen Flughafen zählen
  */
-export function createApi(store, research) {
+export function createApi(store, research, usage) {
   return async (request, response) => {
     const send = (status, body) => {
       response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify(body));
     };
-    const match = PATH.exec(new URL(request.url, 'http://localhost').pathname);
+    // Fremde Webseiten sollen den Browser eines Besuchers nicht zum Speichern oder Zählen benutzen.
+    const foreign = !['same-origin', undefined].includes(request.headers['sec-fetch-site']);
+    const { pathname } = new URL(request.url, 'http://localhost');
+
+    const counted = USAGE_PATH.exec(pathname);
+    if (counted) {
+      const [, airport] = counted;
+      if (request.method === 'GET' && !airport) return send(200, usage.summary());
+      if (request.method !== 'POST') return send(405, { error: 'Methode nicht erlaubt.' });
+      if (foreign) return send(403, { error: 'Nicht erlaubt.' });
+      if (airport && !store.has(airport)) return send(404, { error: 'Unbekannter Flughafen.' });
+      await (airport ? usage.countAirport(airport) : usage.countVisit());
+      return send(200, null);
+    }
+
+    const match = PATH.exec(pathname);
     if (!match || (match[1] === 'research' && match[3])) return send(404, { error: 'Unbekannte Adresse.' });
     const [, kind, iata, refresh] = match;
     const methods = kind === 'research' ? ['GET', 'PUT'] : [refresh ? 'POST' : 'GET'];
@@ -41,8 +60,7 @@ export function createApi(store, research) {
     try {
       if (kind === 'routes') return send(200, await (refresh ? store.refresh(iata) : store.get(iata)));
       if (request.method === 'GET') return send(200, (await research.get(iata)) ?? null);
-      // Fremde Webseiten sollen den Browser eines Besuchers nicht zum Speichern benutzen.
-      if (!['same-origin', undefined].includes(request.headers['sec-fetch-site'])) return send(403, { error: 'Nicht erlaubt.' });
+      if (foreign) return send(403, { error: 'Nicht erlaubt.' });
       send(200, await research.put(iata, await readBody(request)));
     } catch (error) {
       if (error instanceof InvalidError) return send(400, { error: error.message });

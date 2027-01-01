@@ -65,14 +65,15 @@ li p { margin: 0 0 4px; font-size: 12px; color: #4a5763; }
 .route .maplibregl-popup-content { padding-right: 24px; }
 
 .panel header { display: flex; justify-content: space-between; align-items: flex-start; }
-#settings-open { padding: 6px; border: 0; border-radius: 6px; background: none; color: #14507a; line-height: 0; cursor: pointer; }
-#settings-open:hover, #settings-open:focus-visible { background: #e3edf5; }
+#usage-open { margin-left: auto; }
+#usage-open, #settings-open { padding: 6px; border: 0; border-radius: 6px; background: none; color: #14507a; line-height: 0; cursor: pointer; }
+#usage-open:hover, #usage-open:focus-visible, #settings-open:hover, #settings-open:focus-visible { background: #e3edf5; }
 
 dialog { width: min(520px, calc(100vw - 24px)); padding: 18px 20px; border: 0; border-radius: 10px; color: inherit; }
 dialog::backdrop { background: #05080fb0; }
 dialog h2 { font-size: 18px; }
 #settings-title { outline: 0; }
-#settings h3 { margin: 12px 0 0; font-size: 15px; }
+#settings h3, #usage h3 { margin: 12px 0 0; font-size: 15px; }
 #settings section { margin: 10px 0; padding: 10px 12px; border: 1px solid #c6ced5; border-radius: 8px; }
 #settings section:has(input:checked) { border-color: #14507a; background: #f1f6fa; }
 #settings label:not(.check, .seconds) { display: grid; grid-template-columns: 100px 1fr; align-items: center; margin-top: 6px; }
@@ -88,3 +89,17 @@ dialog h2 { font-size: 18px; }
 #menu { max-width: calc(100vw - 16px); }
 #menu small { display: block; font-size: 12px; color: #4a5763; }
 #repeat .buttons button:first-child { margin-right: auto; }
+
+#usage .tiles { display: flex; gap: 10px; margin-top: 8px; }
+#usage .tiles div { flex: 1; padding: 8px 10px; border: 1px solid #c6ced5; border-radius: 8px; font-size: 12px; color: #4a5763; }
+#usage .tiles strong { display: block; font-size: 22px; line-height: 1.2; color: #14202b; }
+#usage .bars { display: flex; height: 110px; border-bottom: 1px solid #8a97a3; }
+#usage .bars span { flex: 1; display: flex; align-items: flex-end; padding: 0 1px; }
+#usage .bars i { flex: 1; border-radius: 4px 4px 0 0; background: #14507a; }
+#usage .bars span:hover { background: #e3edf5; }
+#usage .axis { display: flex; justify-content: space-between; }
+#usage table { width: 100%; border-collapse: collapse; }
+#usage th { font-size: 12px; font-weight: 400; color: #4a5763; }
+#usage th, #usage td { padding: 3px 0; border-bottom: 1px solid #e1e6ea; text-align: left; }
+#usage :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }
+#usage .buttons { justify-content: flex-end; }
