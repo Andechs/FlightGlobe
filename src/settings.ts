@@ -1,5 +1,6 @@
 import { AI_PROVIDERS, type AiProviderId } from './aiProviders';
 import type { AiAccess } from './aiResearch';
+import { chooseLanguage, chosenLanguage, formatDateTime, LANGUAGE_NAMES, t } from './i18n';
 import type { Airport } from './model';
 import { isLarge } from './tiers';
 
@@ -61,6 +62,8 @@ const message = element('settings-message');
 const remember = element<HTMLInputElement>('settings-remember');
 const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 
+for (const [value, name] of Object.entries(LANGUAGE_NAMES)) element<HTMLSelectElement>('settings-language').add(new Option(name, value));
+
 for (const id of IDS) {
   const { label, model, keyUrl, note } = AI_PROVIDERS[id];
   const row = element<HTMLTemplateElement>('settings-provider').content.cloneNode(true) as DocumentFragment;
@@ -79,6 +82,7 @@ for (const id of IDS) {
 
 function fill(): void {
   const { provider, keys, models, seconds, doubleLarge } = load();
+  element<HTMLSelectElement>('settings-language').value = chosenLanguage() ?? '';
   field('seconds').value = String(seconds);
   field('double-large').checked = doubleLarge;
   for (const id of IDS) {
@@ -87,6 +91,12 @@ function fill(): void {
   }
   form.querySelector<HTMLInputElement>(`input[name=provider][value=${provider}]`)!.checked = true;
   remember.checked = sessionStorage.getItem(STORAGE_KEY) === null;
+}
+
+let languageChanged = () => {};
+/** Meldet, dass der Nutzer eine andere Sprache gespeichert hat. */
+export function onLanguageChange(listener: () => void): void {
+  languageChanged = listener;
 }
 
 export function openSettings(hint = ''): void {
@@ -106,33 +116,36 @@ form.addEventListener('submit', (event) => {
     const key = field(`key-${id}`).value.trim();
     const model = field(`model-${id}`).value.trim();
     if (/[^\x21-\x7e]/.test(key)) {
-      message.textContent = `Der Schlüssel für ${AI_PROVIDERS[id].label} enthält ungültige Zeichen.`;
+      message.textContent = t('keyInvalid', { provider: AI_PROVIDERS[id].label });
       return;
     }
     if (key) settings.keys[id] = key;
     if (model) settings.models[id] = model;
   }
   if (Object.keys(settings.keys).length && !settings.keys[settings.provider]) {
-    message.textContent = `Für ${AI_PROVIDERS[settings.provider].label} fehlt der Schlüssel. Trage ihn ein oder wähle einen anderen Anbieter.`;
+    message.textContent = t('keyMissing', { provider: AI_PROVIDERS[settings.provider].label });
     return;
   }
   try {
     save(settings, remember.checked);
+    const { value } = element<HTMLSelectElement>('settings-language');
+    const changed = value !== (chosenLanguage() ?? '');
+    if (changed) chooseLanguage(value);
     dialog.close();
+    if (changed) languageChanged();
   } catch (error) {
     console.error(error);
-    message.textContent = 'Der Browser lässt das Speichern nicht zu.';
+    message.textContent = t('storageBlocked');
   }
 });
 element('settings-clear').addEventListener('click', () => {
   save({ ...load(), keys: {} }, sessionStorage.getItem(STORAGE_KEY) === null);
   fill();
-  message.textContent = 'Alle Schlüssel sind aus diesem Browser gelöscht.';
+  message.textContent = t('keysCleared');
 });
 element('settings-cancel').addEventListener('click', () => dialog.close());
 // Schlüssel nicht länger als nötig im Formular halten.
 dialog.addEventListener('close', () => form.reset());
-element('settings-version').textContent = `FlightGlobe ${__APP_VERSION__}, zuletzt bereitgestellt am `
-  + new Date(__BUILD_TIME__).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
-element('settings-host').textContent = location.host;
+element('settings-version').textContent = t('version', { version: __APP_VERSION__, date: formatDateTime(__BUILD_TIME__) });
+element<HTMLAnchorElement>('settings-privacy').href = t('privacyPage');
 element('settings-open').addEventListener('click', () => openSettings());

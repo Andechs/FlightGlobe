@@ -3,32 +3,13 @@
 // Aufruf: npm run update-airports                                (lädt aktuelle Daten)
 //         npm run update-airports -- airports.csv passagiere.csv titel.csv webseiten.csv   (lokale Dateien)
 import { readFile, writeFile } from 'node:fs/promises';
+import { parseCsv } from './csv.mjs';
 
 const SOURCE = 'https://davidmegginson.github.io/ourairports-data/airports.csv';
 const WIKIDATA = 'https://query.wikidata.org/sparql';
 const OVERRIDES = new URL('../data/passengers.csv', import.meta.url);
 const ARTICLES = new URL('../data/articles.json', import.meta.url);
 const TARGET = new URL('../public/data/airports.json', import.meta.url);
-
-function parseCsv(text) {
-  const rows = [];
-  let row = [];
-  let field = '';
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c !== '"') field += c;
-      else if (text[i + 1] === '"') { field += '"'; i++; }
-      else quoted = false;
-    } else if (c === '"') quoted = true;
-    else if (c === ',') { row.push(field); field = ''; }
-    else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
-    else if (c !== '\r') field += c;
-  }
-  if (field || row.length) { row.push(field); rows.push(row); }
-  return rows;
-}
 
 // Nur Jahreswerte (Genauigkeit 9) des ganzen Flughafens; Wikidata enthält auch Monatswerte.
 const QUERY = `SELECT ?iata ?value ?date WHERE {

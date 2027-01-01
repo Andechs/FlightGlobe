@@ -9,17 +9,20 @@ import {
   setRoutes, setSonar, showAirports,
 } from './flightLayers';
 import { airportFeatures, distanceKm, geoCircle, mergeRoutes, pixelDistance, routeFeatures, routePaths, type RoutePath } from './geo';
+import { formatDate, language, locale, t, tCount, translatePage } from './i18n';
 import type { Airport, Route, RouteProvider, RouteSource } from './model';
-import { formatDate, loadResearch, saveResearch, type StoredResearch } from './researchStore';
+import { loadResearch, saveResearch, type StoredResearch } from './researchStore';
 import { routeApi } from './routeApi';
 import { isRecent } from '../server/recent.mjs';
-import { aiAccess, openSettings, researchSeconds } from './settings';
+import { aiAccess, onLanguageChange, openSettings, researchSeconds } from './settings';
 import { visibleTier, type Tier } from './tiers';
 import { count, openUsage } from './usage';
 
 type View = 'globe' | 'mercator';
 
 setWorkerUrl(new URL(workerUrl, document.baseURI).href);
+
+translatePage();
 
 const provider: RouteProvider = routeApi;
 
@@ -42,6 +45,14 @@ const map = new MapLibreMap({
   zoom: 2,
   hash: true,
   attributionControl: { compact: true },
+  locale: {
+    'Map.Title': t('mapTitle'),
+    'NavigationControl.ZoomIn': t('zoomIn'),
+    'NavigationControl.ZoomOut': t('zoomOut'),
+    'NavigationControl.ResetBearing': t('resetNorth'),
+    'AttributionControl.ToggleAttribution': t('toggleAttribution'),
+    'Popup.Close': t('close'),
+  },
 });
 map.addControl(new NavigationControl({ visualizePitch: true }), 'bottom-right');
 map.addControl(new ScaleControl({ unit: 'metric', maxWidth: SCALE_PIXELS }), 'bottom-left');
@@ -150,7 +161,7 @@ async function showBasemap(id: BasemapId): Promise<void> {
   });
   map.setStyle(style, { diff: false });
   notice.hidden = complete;
-  notice.textContent = 'Der Kartendienst ist nicht erreichbar. Du siehst eine vereinfachte Karte.';
+  notice.textContent = t('mapUnavailable');
 }
 
 function line(tag: 'h2' | 'p' | 'li', text: string): HTMLElement {
@@ -160,15 +171,15 @@ function line(tag: 'h2' | 'p' | 'li', text: string): HTMLElement {
 }
 
 function airlines(route: Route): string {
-  return route.airlines.map((a) => (a.seasonal ? `${a.name} (saisonal)` : a.name)).join(', ');
+  return route.airlines.map((a) => (a.seasonal ? t('seasonalAirline', { airline: a.name }) : a.name)).join(', ');
 }
 
 function kilometres(from: Airport, to: Airport): string {
-  return `${Math.round(distanceKm(from, to)).toLocaleString('de-DE')} km`;
+  return `${Math.round(distanceKm(from, to)).toLocaleString(locale)} km`;
 }
 
 function passengers({ pax, paxYear }: Airport): string {
-  return pax === undefined ? 'Passagierzahl unbekannt' : `${pax.toLocaleString('de-DE')} Passagiere (${paxYear})`;
+  return pax === undefined ? t('passengersUnknown') : t('passengers', { count: pax, year: String(paxYear) });
 }
 
 /** Wechselt zwischen KI-Recherche und Wikipedia. */
@@ -198,10 +209,10 @@ function startSelection(airport: Airport | undefined): number {
 }
 
 function airportHeading(airport: Airport): HTMLElement[] {
-  const country = new Intl.DisplayNames('de', { type: 'region' }).of(airport.country) ?? airport.country;
+  const country = new Intl.DisplayNames(language, { type: 'region' }).of(airport.country) ?? airport.country;
   return [
-    line('h2', `${airport.name} (${airport.iata})`),
-    line('p', [airport.city, country].filter(Boolean).join(', ')),
+    line('h2', `${airport.localName ?? airport.name} (${airport.iata})`),
+    line('p', [airport.localCity ?? airport.city, country].filter(Boolean).join(', ')),
     line('p', passengers(airport)),
   ];
 }
@@ -215,7 +226,7 @@ async function select(iata: string | undefined, source: 'best' | 'wikipedia' | '
   const request = startSelection(airport);
   if (!airport) return showInfo();
   const heading = airportHeading(airport);
-  showInfo(...heading, line('p', source === 'refresh' ? 'Ziele werden neu eingelesen …' : 'Ziele werden geladen …'));
+  showInfo(...heading, line('p', t(source === 'refresh' ? 'reloading' : 'loading')));
   const stored = await loadResearch(airport.iata);
   if (request !== selectRequest) return;
   if (stored && source === 'best') return showStored(airport, stored);
@@ -226,31 +237,33 @@ async function select(iata: string | undefined, source: 'best' | 'wikipedia' | '
     legend.hidden = paths.length === 0;
     showInfo(
       ...heading,
-      ...(stored ? [switchButton(`KI-Recherche vom ${formatDate(stored.retrieved)} anzeigen`, () => showStored(airport, stored))] : []),
+      ...(stored ? [switchButton(t('showResearch', { date: formatDate(stored.retrieved) }), () => showStored(airport, stored))] : []),
       ...routeList(airport, result.source),
     );
   } catch (error) {
     console.error(error);
     if (request === selectRequest) {
-      showInfo(...heading, line('p', 'Die Ziele konnten gerade nicht geladen werden. Bitte später erneut versuchen.'));
+      showInfo(...heading, line('p', t('loadFailed')));
     }
   }
 }
 
 const RESEARCH_RESULT = {
-  done: 'Recherche abgeschlossen.',
-  incomplete: 'Die KI hat vorzeitig aufgehört, die Liste kann unvollständig sein.',
-  timeout: 'Die Suchzeit ist abgelaufen, die Liste kann unvollständig sein.',
+  done: t('researchDone'),
+  incomplete: t('researchIncomplete'),
+  timeout: t('researchTimeout'),
 };
 
 const repeatDialog = element<HTMLDialogElement>('repeat');
 
 /** Fragt, ob trotz gespeicherter Recherche neu gesucht werden soll. */
 function askRepeat(airport: Airport, stored: StoredResearch): Promise<string> {
-  const count = stored.routes.length === 1 ? '1 Ziel' : `${stored.routes.length} Ziele`;
-  element('repeat-text').textContent = `Die letzte KI-Suche für ${cityName(airport)} (${airport.iata}) war am `
-    + `${formatDate(stored.retrieved)} mit dem Modell ${stored.model}. Sie fand ${count}${stored.complete ? '' : ' und ist möglicherweise unvollständig'}. `
-    + 'Eine neue Suche kostet wieder Geld bei deinem KI-Anbieter.';
+  element('repeat-text').textContent = [
+    t('repeatLast', { airport: `${cityName(airport)} (${airport.iata})`, date: formatDate(stored.retrieved), model: stored.model }),
+    tCount('repeatFound', stored.routes.length),
+    ...(stored.complete ? [] : [t('repeatIncomplete')]),
+    t('repeatCost'),
+  ].join(' ');
   repeatDialog.returnValue = '';
   repeatDialog.showModal();
   return new Promise((resolve) => {
@@ -269,7 +282,7 @@ async function requestResearch(iata: string): Promise<void> {
     if (answer !== 'search') return;
   }
   const access = aiAccess();
-  if (!access) return openSettings('Für die Recherche brauchst du einen API-Schlüssel.');
+  if (!access) return openSettings(t('keyNeeded'));
   await research(airport, access);
 }
 
@@ -279,9 +292,9 @@ function showStored(airport: Airport, stored: StoredResearch): void {
   legend.hidden = paths.length === 0;
   showInfo(
     ...airportHeading(airport),
-    line('p', `Gespeicherte KI-Recherche vom ${formatDate(stored.retrieved)}${stored.complete ? '.' : ', möglicherweise unvollständig.'}`),
+    line('p', t(stored.complete ? 'storedResearch' : 'storedIncomplete', { date: formatDate(stored.retrieved) })),
     ...researchNote(stored.model, stored.sources),
-    switchButton('Ziele aus Wikipedia anzeigen', () => void select(airport.iata, 'wikipedia')),
+    switchButton(t('showWikipedia'), () => void select(airport.iata, 'wikipedia')),
     ...routeList(airport, undefined),
   );
 }
@@ -302,7 +315,7 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
     );
   };
   const seconds = researchSeconds(airport);
-  const running = `Aktuelle Flugziele werden recherchiert, höchstens ${seconds} Sekunden …`;
+  const running = t('researchRunning', { seconds });
   show(running);
   const controller = new AbortController();
   researchCancel = controller;
@@ -322,7 +335,7 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
       suggestions: (html) => { suggestions = html; },
     }, seconds);
     complete = result === 'done';
-    status = complete && !paths.length ? 'Die Recherche hat keine Flugziele gefunden.' : RESEARCH_RESULT[result];
+    status = complete && !paths.length ? t('researchEmpty') : RESEARCH_RESULT[result];
   } catch (error) {
     status = (error as Error).message;
   }
@@ -338,7 +351,7 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
 const MAX_SOURCES = 5;
 
 function researchNote(model: string, sources: string[], suggestions = ''): HTMLElement[] {
-  const note = line('p', `Von einer KI zusammengestellt (${model}), kann Fehler enthalten.`);
+  const note = line('p', t('aiNote', { model }));
   note.className = 'source';
   sources.forEach((url, i) => {
     const link = document.createElement('a');
@@ -346,13 +359,13 @@ function researchNote(model: string, sources: string[], suggestions = ''): HTMLE
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.textContent = new URL(url).hostname.replace(/^www\./, '');
-    note.append(i ? ', ' : ' Quellen: ', link);
+    note.append(i ? ', ' : ` ${t('sources')} `, link);
   });
   if (!suggestions) return [note];
   // Fremdes HTML: abgeschottet und ohne Skripte.
   const frame = document.createElement('iframe');
   frame.className = 'suggestions';
-  frame.title = 'Suchvorschläge von Google';
+  frame.title = t('suggestions');
   frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
   frame.srcdoc = suggestions;
   return [note, frame];
@@ -360,17 +373,17 @@ function researchNote(model: string, sources: string[], suggestions = ''): HTMLE
 
 function routeList(airport: Airport, source: RouteSource | undefined): HTMLElement[] {
   const note = sourceNote(source);
-  if (!paths.length) return [line('p', 'Für diesen Flughafen sind keine Direktziele bekannt.'), ...note];
+  if (!paths.length) return [line('p', t('noDestinations')), ...note];
   const list = document.createElement('ul');
   const targets = paths
     .map(({ route }) => ({ route, to: airports.get(route.to)! }))
-    .sort((a, b) => cityName(a.to).localeCompare(cityName(b.to), 'de'));
+    .sort((a, b) => cityName(a.to).localeCompare(cityName(b.to), language));
   for (const { route, to } of targets) {
     const item = line('li', `${cityName(to)} (${to.iata}), ${kilometres(airport, to)}`);
     if (route.airlines.length) item.append(line('p', airlines(route)));
     list.append(item);
   }
-  return [line('p', paths.length === 1 ? '1 Direktziel' : `${paths.length} Direktziele`), ...note, list];
+  return [line('p', tCount('destinations', paths.length)), ...note, list];
 }
 
 function sourceNote(source: RouteSource | undefined): HTMLElement[] {
@@ -380,9 +393,9 @@ function sourceNote(source: RouteSource | undefined): HTMLElement[] {
   link.target = '_blank';
   link.rel = 'noopener';
   link.textContent = source.label;
-  const note = line('p', 'Quelle: ');
+  const note = line('p', `${t('source')} `);
   note.className = 'source';
-  note.append(link, ` (CC BY-SA 4.0), eingelesen am ${source.retrieved}. Angaben ohne Gewähr.`);
+  note.append(link, ` ${t('sourceNote', { date: source.retrieved })}`);
   return [note];
 }
 
@@ -446,8 +459,8 @@ map.on('click', (event) => {
 });
 
 /** OurAirports ergänzt oft Gemeinde oder Übersetzung in Klammern: "Paris (Roissy-en-France)". */
-function cityName({ city, name }: Airport): string {
-  return city.replace(/\s*\(.*\)/, '') || name;
+function cityName({ city, name, localCity, localName }: Airport): string {
+  return localCity ?? (city.replace(/\s*\(.*\)/, '') || (localName ?? name));
 }
 
 function popupContent(title: string, text: string): HTMLElement {
@@ -469,7 +482,7 @@ map.on('mousemove', (event) => {
     cityPopup.remove();
     return;
   }
-  cityPopup.setLngLat([position.lon, position.lat]).setDOMContent(popupContent(cityName(position), position.name)).addTo(map);
+  cityPopup.setLngLat([position.lon, position.lat]).setDOMContent(popupContent(cityName(position), position.localName ?? position.name)).addTo(map);
 });
 map.on('mouseout', () => cityPopup.remove());
 map.on('movestart', () => cityPopup.remove());
@@ -490,7 +503,7 @@ map.on('contextmenu', (event) => {
   cityPopup.remove();
   element('menu-title').textContent = `${cityName(airport)} (${airport.iata})`;
   const access = aiAccess();
-  element('menu-model').textContent = access ? `KI-Modell: ${access.model}` : 'Mit eigenem API-Schlüssel, noch keiner hinterlegt';
+  element('menu-model').textContent = access ? t('menuModel', { model: access.model }) : t('menuNoKey');
   element('menu-last').textContent = '';
   menu.hidden = false;
   // Am Rand so verschieben, dass das Menü ganz im Fenster bleibt.
@@ -502,7 +515,7 @@ map.on('contextmenu', (event) => {
   menuItem.focus();
   void loadResearch(airport.iata).then((stored) => {
     if (!stored || menu.hidden || menuAirport !== airport.iata) return;
-    element('menu-last').textContent = `Zuletzt am ${formatDate(stored.retrieved)} mit ${stored.model}`;
+    element('menu-last').textContent = t('menuLast', { date: formatDate(stored.retrieved), model: stored.model });
     place();
   });
 });
@@ -537,17 +550,65 @@ element('usage-open').addEventListener('click', () => void openUsage((iata) => {
   return airport ? `${cityName(airport)} (${iata})` : iata;
 }));
 
-count();
-void showBasemap('satellite');
+/** Ansicht, mit der es nach einem Sprachwechsel weitergeht; die Karte selbst steht in der Adresse. */
+interface Resume {
+  view: View;
+  basemap: BasemapId;
+  selected?: string;
+}
+const RESUME_KEY = 'flightglobe.resume';
+const checkedValue = (group: string) => element(group).querySelector<HTMLInputElement>('input:checked')!.value;
+const check = (group: string, value: string) => {
+  element(group).querySelector<HTMLInputElement>(`input[value=${value}]`)!.checked = true;
+};
+
+// Ein Neuladen stellt alle Texte und die Karte zuverlässig um.
+onLanguageChange(() => {
+  const resume: Resume = { view, basemap: checkedValue('basemap') as BasemapId, selected };
+  sessionStorage.setItem(RESUME_KEY, JSON.stringify(resume));
+  location.reload();
+});
+function takeResume(): Resume | null {
+  try {
+    const saved = sessionStorage.getItem(RESUME_KEY);
+    sessionStorage.removeItem(RESUME_KEY);
+    return JSON.parse(saved ?? 'null');
+  } catch {
+    return null; // Speicher gesperrt
+  }
+}
+const resume = takeResume();
+if (resume) {
+  view = resume.view;
+  document.body.dataset.view = view;
+  check('view', view);
+  check('basemap', resume.basemap);
+} else {
+  count();
+}
+void showBasemap(resume?.basemap ?? 'satellite');
+
+/** Namen in der Sprache des Nutzers; ohne sie bleiben die Namen aus airports.json. */
+async function loadNames(): Promise<Record<string, { name?: string; city?: string }>> {
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}data/names/${language}.json`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  } catch (error) {
+    console.error(error);
+    return {};
+  }
+}
 
 try {
-  const response = await fetch(`${import.meta.env.BASE_URL}data/airports.json`);
+  const [response, names] = await Promise.all([fetch(`${import.meta.env.BASE_URL}data/airports.json`), loadNames()]);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const list = (await response.json()) as Airport[];
-  airports = new Map(list.map((a) => [a.iata, a]));
+  airports = new Map(list.map((a) => [a.iata, { ...a, localName: names[a.iata]?.name, localCity: names[a.iata]?.city }]));
   setAirports(map, airportFeatures(airports.values()));
   updateAirportFilter();
+  if (resume?.selected) void select(resume.selected);
 } catch (error) {
   console.error(error);
-  showInfo(line('p', 'Die Flughäfen konnten nicht geladen werden.'));
+  showInfo(line('p', t('airportsFailed')));
 }

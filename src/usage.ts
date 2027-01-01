@@ -1,3 +1,5 @@
+import { locale, t, tCount } from './i18n';
+
 /** Anonyme Zugriffszahlen, siehe server/usageStore.mjs. */
 interface Usage {
   since: string;
@@ -17,10 +19,9 @@ export function count(iata?: string): void {
 const element = (id: string) => document.getElementById(id)!;
 const dialog = element('usage') as HTMLDialogElement;
 const content = element('usage-content');
-const number = (value: number) => value.toLocaleString('de-DE');
-const visitsText = (value: number) => `${number(value)} ${value === 1 ? 'Aufruf' : 'Aufrufe'}`;
+const number = (value: number) => value.toLocaleString(locale);
 const dayText = (day: string, month: 'short' | 'long' = 'short') =>
-  new Date(`${day}T12:00`).toLocaleDateString('de-DE', { day: 'numeric', month, year: month === 'long' ? 'numeric' : undefined });
+  new Date(`${day}T12:00`).toLocaleDateString(locale, { day: 'numeric', month, year: month === 'long' ? 'numeric' : undefined });
 
 function node(tag: string, className = '', ...children: (Node | string)[]): HTMLElement {
   const result = document.createElement(tag);
@@ -39,13 +40,13 @@ function table(head: [string, string], rows: [string, string][]): HTMLElement {
 function chart(days: Usage['days']): HTMLElement[] {
   const max = Math.max(1, ...days.map((d) => d.visits));
   const readout = node('p', 'readout');
-  const reset = () => { readout.textContent = `Höchster Tageswert: ${visitsText(Math.max(...days.map((d) => d.visits)))}`; };
+  const reset = () => { readout.textContent = t('busiestDay', { visits: tCount('visits', Math.max(...days.map((d) => d.visits))) }); };
   reset();
   const columns = days.map(({ day, visits }) => {
     const bar = node('i');
     bar.style.height = `${(visits / max) * 100}%`;
     const column = node('span', '', bar);
-    column.addEventListener('pointerenter', () => { readout.textContent = `${dayText(day)}: ${visitsText(visits)}`; });
+    column.addEventListener('pointerenter', () => { readout.textContent = `${dayText(day)}: ${tCount('visits', visits)}`; });
     return column;
   });
   const bars = node('div', 'bars', ...columns);
@@ -53,14 +54,14 @@ function chart(days: Usage['days']): HTMLElement[] {
   bars.addEventListener('pointerleave', reset);
   return [
     readout, bars,
-    node('p', 'axis source', node('span', '', dayText(days[0].day)), node('span', '', 'heute')),
-    node('details', '', node('summary', '', 'Als Tabelle'),
-      table(['Tag', 'Aufrufe'], [...days].reverse().map(({ day, visits }) => [dayText(day), number(visits)]))),
+    node('p', 'axis source', node('span', '', dayText(days[0].day)), node('span', '', t('today'))),
+    node('details', '', node('summary', '', t('asTable')),
+      table([t('day'), t('visitsColumn')], [...days].reverse().map(({ day, visits }) => [dayText(day), number(visits)]))),
   ];
 }
 
 export async function openUsage(airportName: (iata: string) => string): Promise<void> {
-  content.replaceChildren(node('p', '', 'Die Zahlen werden geladen …'));
+  content.replaceChildren(node('p', '', t('statsLoading')));
   dialog.showModal();
   try {
     const response = await fetch(URL_BASE);
@@ -69,18 +70,17 @@ export async function openUsage(airportName: (iata: string) => string): Promise<
     const tile = (label: string, value: number) => node('div', '', node('strong', '', number(value)), label);
     content.replaceChildren(
       node('div', 'tiles',
-        tile('heute', days.at(-1)!.visits), tile('letzte 30 Tage', days.reduce((sum, d) => sum + d.visits, 0)), tile('insgesamt', total)),
-      node('h3', '', 'Aufrufe pro Tag'),
+        tile(t('today'), days.at(-1)!.visits), tile(t('last30Days'), days.reduce((sum, d) => sum + d.visits, 0)), tile(t('total'), total)),
+      node('h3', '', t('visitsPerDay')),
       ...chart(days),
-      node('h3', '', 'Beliebteste Flughäfen der letzten 30 Tage'),
+      node('h3', '', t('topAirports')),
       airports.length
-        ? table(['Flughafen', 'Klicks'], airports.map(({ iata, count: clicks }) => [airportName(iata), number(clicks)]))
-        : node('p', '', 'Noch wurde kein Flughafen angeklickt.'),
-      node('p', 'source', `Gezählt seit dem ${dayText(since, 'long')}. Jedes Öffnen oder Neuladen der Seite ist ein Aufruf. `
-        + 'Dieser Zähler speichert nur Summen, keine IP-Adressen und keine Cookies.'),
+        ? table([t('airport'), t('clicks')], airports.map(({ iata, count: clicks }) => [airportName(iata), number(clicks)]))
+        : node('p', '', t('noClicks')),
+      node('p', 'source', t('statsNote', { date: dayText(since, 'long') })),
     );
   } catch (error) {
     console.error(error);
-    content.replaceChildren(node('p', '', 'Die Zahlen konnten gerade nicht geladen werden. Bitte später erneut versuchen.'));
+    content.replaceChildren(node('p', '', t('statsFailed')));
   }
 }

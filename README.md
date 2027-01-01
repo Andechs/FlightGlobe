@@ -23,6 +23,7 @@ Danach http://localhost:5173 öffnen.
 | `npm test` | Tests |
 | `npm run build` | Typprüfung und fertige Dateien in `dist/` |
 | `npm run update-airports` | Flughafenliste und Passagierzahlen neu laden |
+| `npm run update-names` | Deutsche und englische Flughafen- und Städtenamen neu laden |
 | `npm run prefetch-routes` | Ziele der 30 größten Flughäfen neu aus Wikipedia vorab einlesen |
 | `npm start` | Serverdienst für die Strecken (siehe unten) |
 
@@ -42,6 +43,14 @@ Korrekturen und Ergänzungen zu Wikidata stehen mit Quelle in `data/passengers.c
 Der angeklickte Flughafen und seine Direktziele sind samt Code in jedem Maßstab sichtbar, solange die
 Linien zu sehen sind. Die Linien wachsen mit 1000 km pro
 Sekunde vom Flughafen aus; sind Animationen im Betriebssystem abgeschaltet, erscheinen sie sofort.
+
+## Sprachen
+
+Die App gibt es auf Deutsch und Englisch. Sie nimmt die erste unterstützte Sprache des Browsers, sonst Englisch; in den
+Einstellungen lässt sich die Sprache fest wählen. Die Texte stehen in `src/i18n/de.json` und `src/i18n/en.json`, abweichende
+Flughafen- und Städtenamen in `public/data/names/`. Fehlt dort ein Name, gilt der aus `airports.json`. Gespeicherte
+Recherchen enthalten nur Codes und Airlines und gelten für alle Sprachen. Eine weitere Sprache braucht eine Textdatei samt
+Eintrag in `src/i18n.ts` und eine Namensdatei aus `scripts/build-names.mjs`.
 
 ## Strecken
 
@@ -87,7 +96,7 @@ Aufrufe, nicht Besucher, und wer es darauf anlegt, kann die Zahlen hochtreiben.
 
 ### Datenschutzhinweis
 
-Die Einstellungen verlinken `public/datenschutz.html`. Der Text beschreibt den Betrieb unter tiredsoft.de, samt Protokollen
+Die Einstellungen verlinken je nach Sprache `public/datenschutz.html` oder die Übersetzung `public/privacy.html`; maßgeblich ist die deutsche Fassung, Änderungen gehören in beide. Der Text beschreibt den Betrieb unter tiredsoft.de, samt Protokollen
 und Löschfristen. Wer FlightGlobe selbst betreibt, muss ihn anpassen. Er muss auch stimmen, wenn ein weiterer Dienst
 dazukommt, den der Browser direkt anspricht.
 
@@ -137,6 +146,7 @@ Der Code steht unter der MIT-Lizenz. Für die Daten gelten eigene Bedingungen:
 | --- | --- | --- |
 | Flughäfen | [OurAirports](https://ourairports.com/data/) | gemeinfrei |
 | Passagierzahlen | [Wikidata](https://www.wikidata.org), ergänzt aus Wikipedia (`data/passengers.csv`) | CC0; Einzelwerte aus Wikipedia |
+| Deutsche und englische Namen | [Wikidata](https://www.wikidata.org) | CC0 |
 | Webseiten der Flughäfen | [Wikidata](https://www.wikidata.org) | CC0 |
 | Strecken (`data/routes`, Zwischenspeicher) | [Wikipedia](https://en.wikipedia.org), Artikel siehe `article` in jeder Datei | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), **nicht MIT** |
 | Satellitenbilder | [EOxCloudless 2025](https://cloudless.eox.at) | CC BY-NC-SA 4.0, **nur nichtkommerziell** |

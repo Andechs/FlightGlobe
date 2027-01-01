@@ -1,4 +1,5 @@
 import { AI_PROVIDERS, type AiPart, type AiProviderId } from './aiProviders';
+import { t } from './i18n';
 import type { Airport, Route } from './model';
 
 export interface AiAccess {
@@ -57,10 +58,10 @@ async function* events(body: ReadableStream<Uint8Array>): AsyncGenerator<unknown
 async function httpError(response: Response): Promise<ResearchError> {
   const detail = await response.json().then((json) => json?.error?.message, () => undefined);
   if (response.status === 401 || response.status === 403 || /api key not valid/i.test(detail ?? '')) {
-    return new ResearchError('Der KI-Anbieter hat den Schlüssel abgelehnt. Bitte prüfe ihn in den Einstellungen.');
+    return new ResearchError(t('keyRejected'));
   }
-  if (response.status === 429) return new ResearchError('Limit oder Guthaben beim KI-Anbieter ist aufgebraucht.');
-  return new ResearchError(`Der KI-Anbieter meldet einen Fehler (${response.status})${detail ? `: ${detail}` : '.'}`);
+  if (response.status === 429) return new ResearchError(t('quotaUsed'));
+  return new ResearchError([t('providerStatus', { status: String(response.status) }), detail].filter(Boolean).join(' '));
 }
 
 export interface ResearchListener {
@@ -89,7 +90,7 @@ export async function researchRoutes(
     }
   };
   const handle = (part: AiPart) => {
-    if (part.error) throw new ResearchError(`Der KI-Anbieter meldet einen Fehler: ${part.error}`);
+    if (part.error) throw new ResearchError(t('providerError', { detail: part.error }));
     if (part.source) listener.source(part.source);
     if (part.suggestions) listener.suggestions(part.suggestions);
     if (part.text) {
@@ -120,6 +121,6 @@ export async function researchRoutes(
     if (error instanceof ResearchError || cancel.aborted) throw error;
     console.error(error);
     // Lehnt OpenAI den Schlüssel ab, verbirgt der Browser den Grund: Die Antwort trägt keine CORS-Freigabe.
-    throw new ResearchError('Der KI-Anbieter ist nicht erreichbar oder hat den Schlüssel abgelehnt. Bitte prüfe ihn in den Einstellungen.');
+    throw new ResearchError(t('providerUnreachable'));
   }
 }
