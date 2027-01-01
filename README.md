@@ -67,7 +67,7 @@ Das erledigt ein kleiner Dienst in `server/` ohne weitere Abhängigkeiten. `npm 
 ### KI-Recherche
 
 Rechtsklick auf einen Flughafen und „Aktuelle Flugziele recherchieren“ lässt eine KI im Internet suchen, zuerst auf der
-Webseite des Flughafens. Bis zum ersten Fund laufen Wellen mit 800 km pro Sekunde vom Flughafen aus über die Karte. Gefundene Strecken erscheinen sofort als Linie, nach 20 Sekunden ist Schluss.
+Webseite des Flughafens. Bis zum ersten Fund laufen Wellen mit 800 km pro Sekunde vom Flughafen aus über die Karte. Gefundene Strecken erscheinen sofort als Linie, nach 45 Sekunden ist Schluss.
 In den Einstellungen sind 10 bis 60 Sekunden möglich, für große Flughäfen (ab 5 Mio. Passagieren) auf Wunsch doppelt so viel. Die Ergebnisse
 können Fehler enthalten.
 
@@ -102,6 +102,10 @@ neue Suche, die das gespeicherte Ergebnis ersetzt.
 
 Vorgegeben sind das neueste Sonnet, Sol und Gemini Flash: Kleinere Modelle fanden zu wenig, größere sind zu teuer. Wer in den
 Einstellungen ein anderes Modell gewählt hat, behält es bei einer neuen Vorgabe.
+
+Wikipedia ist als Quelle ausgeschlossen, weil die App sie ohnehin auswertet: bei Anthropic und OpenAI gesperrt, bei Google
+nur per Anweisung, denn eine Sperre bietet die Gemini API nicht. Meldet die KI keine gelesene Quelle, erscheint eine Warnung,
+und das Ergebnis wird nicht gespeichert.
 
 Anbieter, Modelle und Anfragen stehen in `src/aiProviders.ts`, die Webseiten der Flughäfen in `airports.json`.
 

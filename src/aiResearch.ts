@@ -17,8 +17,10 @@ export function researchPrompt({ iata, name, city, country, website }: Airport, 
     ? `Start with the airport's own website: open ${website} and go to its destinations or flight schedule page.`
     : `Find the airport's own website and open its destinations or flight schedule page.`;
   return `List the destinations with nonstop passenger flights from ${name} (${iata}), ${city}, ${country}, operating now or in the next six months. Today is ${today.toISOString().slice(0, 10)}.
-${start} If that page is unreadable or incomplete, search the web for another current source.
-You have only about ${seconds - 5} seconds: use as few tool calls as possible and start writing as soon as you have the first results.
+${start} If that page is unreadable or incomplete, look for the same list elsewhere on that website, for example as a timetable PDF. Only then search the web for other current sources, such as flight schedule sites or the route pages of airlines.
+Do not use Wikipedia or copies of it.
+The list should be complete: large airports have hundreds of destinations. If a page covers only some of them, read another one.
+You have only about ${seconds - 5} seconds in total: make at most ${Math.max(3, Math.round(seconds / 9))} tool calls, and write the list as soon as it looks complete.
 Use only what you find on these pages, never your memory. Leave out destinations you did not find there.
 Write nothing except one line per destination and airline, in this format:
 IATA code of the destination|airline|yes if seasonal or charter only, otherwise no

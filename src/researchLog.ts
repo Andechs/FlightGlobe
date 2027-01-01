@@ -13,6 +13,8 @@ export interface ResearchRun {
   result: 'done' | 'incomplete' | 'timeout' | 'cancelled' | 'error';
   routes: number;
   usage: AiUsage;
+  /** false: Die KI hat keine gelesene Quelle gemeldet. Fehlt bei Recherchen vor 1.10. */
+  sourced?: boolean;
 }
 
 const STORAGE_KEY = 'flightglobe.researchLog';
@@ -59,10 +61,10 @@ const dialog = document.getElementById('runs') as HTMLDialogElement;
 const content = document.getElementById('runs-content')!;
 
 function row(run: ResearchRun): HTMLElement {
-  const { iata, model, date, seconds, result, routes, usage: { tokens, searches } } = run;
+  const { iata, model, date, seconds, result, routes, sourced, usage: { tokens, searches } } = run;
   return node('tr', '',
     node('td', '', iata),
-    node('td', '', model, node('small', '', `${formatDateTime(date)}, ${RESULTS[result]}`)),
+    node('td', '', model, node('small', '', `${formatDateTime(date)}, ${RESULTS[result]}${sourced === false ? `, ${t('runUnsourced')}` : ''}`)),
     node('td', '', number(routes)),
     node('td', '', costText(run)),
     node('td', '', `${Math.round(seconds)} s`),
