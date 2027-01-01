@@ -66,9 +66,9 @@ li p { margin: 0 0 4px; font-size: 12px; color: #4a5763; }
 #settings-open { padding: 6px; border: 0; border-radius: 6px; background: none; color: #14507a; line-height: 0; cursor: pointer; }
 #settings-open:hover, #settings-open:focus-visible { background: #e3edf5; }
 
-#settings { width: min(520px, calc(100vw - 24px)); padding: 18px 20px; border: 0; border-radius: 10px; color: inherit; }
-#settings::backdrop { background: #05080fb0; }
-#settings h2 { font-size: 18px; }
+dialog { width: min(520px, calc(100vw - 24px)); padding: 18px 20px; border: 0; border-radius: 10px; color: inherit; }
+dialog::backdrop { background: #05080fb0; }
+dialog h2 { font-size: 18px; }
 #settings h3 { margin: 12px 0 0; font-size: 15px; }
 #settings section { margin: 10px 0; padding: 10px 12px; border: 1px solid #c6ced5; border-radius: 8px; }
 #settings section:has(input:checked) { border-color: #14507a; background: #f1f6fa; }
@@ -80,3 +80,6 @@ li p { margin: 0 0 4px; font-size: 12px; color: #4a5763; }
 .buttons .primary { border-color: #14507a; background: #14507a; color: #fff; }
 #settings-clear { margin-right: auto; }
 .suggestions { width: 100%; height: 60px; margin-top: 6px; border: 0; }
+#menu { max-width: calc(100vw - 16px); }
+#menu small { display: block; font-size: 12px; color: #4a5763; }
+#repeat .buttons button:first-child { margin-right: auto; }

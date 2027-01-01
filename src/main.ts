@@ -10,7 +10,9 @@ import {
 } from './flightLayers';
 import { airportFeatures, distanceKm, mergeRoutes, pixelDistance, routeFeatures, routePaths, type RoutePath } from './geo';
 import type { Airport, Route, RouteProvider, RouteSource } from './model';
+import { formatDate, loadResearch, saveResearch, type StoredResearch } from './researchStore';
 import { routeApi } from './routeApi';
+import { isRecent } from '../server/recent.mjs';
 import { aiAccess, openSettings } from './settings';
 import { visibleTier, type Tier } from './tiers';
 
@@ -194,12 +196,50 @@ const RESEARCH_RESULT = {
   timeout: 'Recherche nach 20 Sekunden beendet, die Liste kann unvollständig sein.',
 };
 
-/** Sucht per KI nach aktuellen Zielen und zeichnet jede Strecke ein, sobald sie gefunden ist. */
-async function research(iata: string): Promise<void> {
+const repeatDialog = element<HTMLDialogElement>('repeat');
+
+/** Fragt, ob trotz gespeicherter Recherche neu gesucht werden soll. */
+function askRepeat(airport: Airport, stored: StoredResearch): Promise<string> {
+  const count = stored.routes.length === 1 ? '1 Ziel' : `${stored.routes.length} Ziele`;
+  element('repeat-text').textContent = `Die letzte KI-Suche für ${cityName(airport)} (${airport.iata}) war am `
+    + `${formatDate(stored.retrieved)} mit dem Modell ${stored.model}. Sie fand ${count}${stored.complete ? '' : ' und ist möglicherweise unvollständig'}. `
+    + 'Eine neue Suche kostet wieder Geld bei deinem KI-Anbieter.';
+  repeatDialog.returnValue = '';
+  repeatDialog.showModal();
+  return new Promise((resolve) => {
+    repeatDialog.addEventListener('close', () => resolve(repeatDialog.returnValue), { once: true });
+  });
+}
+
+/** Zeigt die gespeicherte Recherche oder sucht neu; bei einer jüngeren Suche entscheidet der Nutzer. */
+async function requestResearch(iata: string): Promise<void> {
   const airport = airports.get(iata);
   if (!airport) return;
+  const stored = await loadResearch(iata);
+  if (stored && (isRecent(stored.retrieved) || !aiAccess())) {
+    const answer = await askRepeat(airport, stored);
+    if (answer === 'stored') return showStored(airport, stored);
+    if (answer !== 'search') return;
+  }
   const access = aiAccess();
   if (!access) return openSettings('Für die Recherche brauchst du einen API-Schlüssel.');
+  await research(airport, access);
+}
+
+function showStored(airport: Airport, stored: StoredResearch): void {
+  startSelection(airport);
+  drawRoutes(routePaths(stored.routes.map((route) => ({ from: airport.iata, ...route })), airports));
+  legend.hidden = paths.length === 0;
+  showInfo(
+    ...airportHeading(airport),
+    line('p', `Gespeicherte KI-Recherche vom ${formatDate(stored.retrieved)}${stored.complete ? '.' : ', möglicherweise unvollständig.'}`),
+    ...researchNote(stored.model, stored.sources), ...routeList(airport, undefined),
+  );
+}
+
+/** Sucht per KI nach aktuellen Zielen und zeichnet jede Strecke ein, sobald sie gefunden ist. */
+async function research(airport: Airport, access: AiAccess): Promise<void> {
+  const { iata } = airport;
   const request = startSelection(airport);
   const heading = airportHeading(airport);
   const found = new Map<string, Route>();
@@ -209,7 +249,7 @@ async function research(iata: string): Promise<void> {
     legend.hidden = paths.length === 0;
     showInfo(
       ...heading, line('p', status),
-      ...(paths.length ? [...researchNote(access, sources, suggestions), ...routeList(airport, undefined)] : []),
+      ...(paths.length ? [...researchNote(access.model, [...sources], suggestions), ...routeList(airport, undefined)] : []),
     );
   };
   const running = 'Aktuelle Flugziele werden recherchiert …';
@@ -217,6 +257,7 @@ async function research(iata: string): Promise<void> {
   const controller = new AbortController();
   researchCancel = controller;
   let status: string;
+  let complete = false;
   try {
     const result = await researchRoutes(airport, access, controller.signal, {
       route(route) {
@@ -225,22 +266,28 @@ async function research(iata: string): Promise<void> {
         drawRoutes(routePaths([...found.values()], airports));
         show(running);
       },
-      source: (url) => { if (/^https?:/.test(url)) sources.add(url); },
+      source: (url) => { if (/^https?:/.test(url) && URL.canParse(url) && sources.size < MAX_SOURCES) sources.add(url); },
       suggestions: (html) => { suggestions = html; },
     });
-    status = result === 'done' && !paths.length ? 'Die Recherche hat keine Flugziele gefunden.' : RESEARCH_RESULT[result];
+    complete = result === 'done';
+    status = complete && !paths.length ? 'Die Recherche hat keine Flugziele gefunden.' : RESEARCH_RESULT[result];
   } catch (error) {
     status = (error as Error).message;
   }
-  if (request === selectRequest) show(status); // sonst wurde inzwischen etwas anderes gewählt
+  if (request !== selectRequest) return; // inzwischen wurde etwas anderes gewählt
+  show(status);
+  if (!found.size) return;
+  const routes = [...found.values()].map(({ to, airlines }) => ({ to, airlines }));
+  const saved = await saveResearch({ iata, provider: access.provider, model: access.model, complete, routes, sources: [...sources] });
+  if (request === selectRequest) show(`${status} ${saved}`);
 }
 
 const MAX_SOURCES = 5;
 
-function researchNote(access: AiAccess, sources: Set<string>, suggestions: string): HTMLElement[] {
-  const note = line('p', `Von einer KI zusammengestellt (${access.model}), kann Fehler enthalten.`);
+function researchNote(model: string, sources: string[], suggestions = ''): HTMLElement[] {
+  const note = line('p', `Von einer KI zusammengestellt (${model}), kann Fehler enthalten.`);
   note.className = 'source';
-  [...sources].slice(0, MAX_SOURCES).forEach((url, i) => {
+  sources.forEach((url, i) => {
     const link = document.createElement('a');
     link.href = url;
     link.target = '_blank';
@@ -386,15 +433,26 @@ map.on('contextmenu', (event) => {
   if (!airport) return;
   cityPopup.remove();
   element('menu-title').textContent = `${cityName(airport)} (${airport.iata})`;
+  const access = aiAccess();
+  element('menu-model').textContent = access ? `KI-Modell: ${access.model}` : 'Mit eigenem API-Schlüssel, noch keiner hinterlegt';
+  element('menu-last').textContent = '';
   menu.hidden = false;
   // Am Rand so verschieben, dass das Menü ganz im Fenster bleibt.
-  menu.style.left = `${Math.min(event.point.x, window.innerWidth - menu.offsetWidth - 8)}px`;
-  menu.style.top = `${Math.min(event.point.y, window.innerHeight - menu.offsetHeight - 8)}px`;
+  const place = () => {
+    menu.style.left = `${Math.max(8, Math.min(event.point.x, window.innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(event.point.y, window.innerHeight - menu.offsetHeight - 8))}px`;
+  };
+  place();
   menuItem.focus();
+  void loadResearch(airport.iata).then((stored) => {
+    if (!stored || menu.hidden || menuAirport !== airport.iata) return;
+    element('menu-last').textContent = `Zuletzt am ${formatDate(stored.retrieved)} mit ${stored.model}`;
+    place();
+  });
 });
 element('menu-research').addEventListener('click', () => {
   closeMenu();
-  if (menuAirport) void research(menuAirport);
+  if (menuAirport) void requestResearch(menuAirport);
 });
 menuItem.addEventListener('click', () => {
   closeMenu();

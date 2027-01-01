@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApi } from '../server/api.mjs';
+import { isRecent } from '../server/recent.mjs';
+import { createResearchStore } from '../server/researchStore.mjs';
 import { createRouteStore } from '../server/routeStore.mjs';
 
 const OLD = '2026-01-01T00:00:00.000Z';
@@ -12,13 +14,14 @@ const answer = (iata: string, retrieved = OLD) => ({ iata, retrieved, article: '
 let close = () => {};
 afterEach(() => close());
 
-async function start(load: (iata: string) => Promise<unknown>) {
+async function start(load: (iata: string) => Promise<unknown>, options?: { maxPerHour: number }) {
   const cacheDir = await mkdtemp(join(tmpdir(), 'routes-'));
-  const server = createServer(createApi(await createRouteStore(cacheDir, load as never)));
+  const server = createServer(createApi(await createRouteStore(cacheDir, load as never), await createResearchStore(join(cacheDir, 'research'), options)));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   close = () => server.close();
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/routes/`;
-  return (path: string, method = 'GET') => fetch(base + path, { method });
+  return (path: string, method = 'GET', body?: unknown, headers = {}) =>
+    fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
 }
 
 it('liest einen Flughafen nur einmal ein, auch bei gleichzeitigen Klicks', async () => {
@@ -57,4 +60,48 @@ it('liefert die größten Flughäfen ohne Abfrage und weist Unbekanntes ab', asy
   expect((await call('..%2Fx')).status).toBe(404);
   expect((await call('FRA/refresh')).status).toBe(405);
   expect(load).not.toHaveBeenCalled();
+});
+
+const result = (count: number, complete = true) => ({
+  provider: 'anthropic', model: 'claude-haiku-5-5', complete, sources: ['https://www.dortmund-airport.de'],
+  routes: ['PMI', 'AYT', 'KTW'].slice(0, count).map((to) => ({ to, airlines: [{ name: 'Wizz Air', seasonal: false }] })),
+});
+
+it('speichert KI-Ergebnisse mit Modell und Datum, aber keine fremden Felder', async () => {
+  const call = await start(vi.fn());
+  expect(await (await call('../research/DTM')).json()).toBeNull();
+  const answer = await call('../research/DTM', 'PUT', { ...result(2), key: 'geheim', retrieved: OLD });
+  const stored = await (await call('../research/DTM')).json();
+  expect(await answer.json()).toEqual(stored);
+  expect(stored).toEqual({ iata: 'DTM', retrieved: expect.any(String), ...result(2) });
+  expect(Date.now() - Date.parse(stored.retrieved)).toBeLessThan(10_000);
+});
+
+it('verdrängt ein umfangreicheres Ergebnis nicht durch einen abgebrochenen Lauf', async () => {
+  const call = await start(vi.fn());
+  await call('../research/DTM', 'PUT', result(3));
+  expect((await (await call('../research/DTM', 'PUT', result(1, false))).json()).routes).toHaveLength(3);
+  expect((await (await call('../research/DTM', 'PUT', result(2))).json()).routes).toHaveLength(2);
+});
+
+it('weist ungültige, fremde und zu viele KI-Ergebnisse ab', async () => {
+  const call = await start(vi.fn(), { maxPerHour: 1 });
+  const status = async (body: unknown, headers = {}) => (await call('../research/DTM', 'PUT', body, headers)).status;
+  const [route] = result(1).routes;
+  for (const wrong of [
+    null, { ...result(1), provider: 'google' }, { ...result(1), model: '<b>' }, { ...result(1), routes: [] },
+    { ...result(1), routes: [{ ...route, to: 'DTM' }] }, { ...result(1), routes: [route, route] },
+    { ...result(1), routes: [{ to: 'PMI', airlines: [{ name: '', seasonal: false }] }] },
+    { ...result(1), sources: ['javascript:alert(1)'] }, 'x'.repeat(300_000),
+  ]) expect(await status(wrong)).toBe(400);
+  expect(await status(result(1), { 'Sec-Fetch-Site': 'cross-site' })).toBe(403);
+  expect(await status(result(1))).toBe(200);
+  expect(await status(result(2))).toBe(429);
+  expect((await call('../research/QQQ', 'PUT', result(1))).status).toBe(404);
+  expect((await call('../research/DTM/refresh', 'POST')).status).toBe(404);
+});
+
+it('erkennt Recherchen, die weniger als drei Monate zurückliegen', () => {
+  expect(isRecent('2026-10-02T10:00:00Z', new Date('2027-01-01T12:00:00Z'))).toBe(true);
+  expect(isRecent('2026-09-30T10:00:00Z', new Date('2027-01-01T12:00:00Z'))).toBe(false);
 });

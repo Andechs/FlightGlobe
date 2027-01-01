@@ -59,7 +59,14 @@ Das erledigt ein kleiner Dienst in `server/` ohne weitere Abhängigkeiten. `npm 
 
 Rechtsklick auf einen Flughafen und „Aktuelle Flugziele recherchieren“ lässt eine KI im Internet suchen, zuerst auf der
 Webseite des Flughafens. Gefundene Strecken erscheinen sofort als Linie, nach 20 Sekunden ist Schluss. Die Ergebnisse
-können Fehler enthalten und werden nicht gespeichert.
+können Fehler enthalten.
+
+Der Dienst speichert Ziele, KI-Modell und Datum je Flughafen in `CACHE_DIR/research` für alle Nutzer. Liegt die letzte
+Recherche weniger als drei Monate zurück, fragt die App vor einer neuen Suche nach. Ergebnisse von Google bleiben im
+Browser des Nutzers, weil die [Bedingungen](https://ai.google.dev/gemini-api/terms) das Teilen nicht erlauben.
+
+Die Ergebnisse kommen aus den Browsern der Nutzer. Der Dienst prüft ihre Form, nicht ihren Inhalt, und nimmt höchstens
+60 pro Stunde an. Wer das Speichern einschränken will, schützt `PUT /api/research/*` im Webserver.
 
 Jeder Nutzer trägt dafür in den Einstellungen einen eigenen API-Schlüssel für Anthropic, OpenAI oder Google ein. Der
 Browser spricht direkt mit dem Anbieter; der Schlüssel liegt nur im Browser-Speicher (`flightglobe.ai`) und erreicht den
@@ -77,7 +84,7 @@ Ordner `server/` und `data/` sowie ein beschreibbares Verzeichnis. Gestartet wir
 | --- | --- | --- |
 | `PORT` | `8787` | Port |
 | `HOST` | `127.0.0.1` | Adresse, nur lokal erreichbar |
-| `CACHE_DIR` | `.cache/routes` | Zwischenspeicher, sollte Updates überdauern |
+| `CACHE_DIR` | `.cache/routes` | Zwischenspeicher und KI-Ergebnisse, sollte Updates überdauern |
 | `WIKIPEDIA_USER_AGENT` | `airport-route-cache/1.0` | Kennung bei Wikipedia, am besten mit Kontaktadresse |
 
 Beispiel für Caddy:
