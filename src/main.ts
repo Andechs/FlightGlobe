@@ -146,6 +146,16 @@ function passengers({ pax, paxYear }: Airport): string {
   return pax === undefined ? 'Passagierzahl unbekannt' : `${pax.toLocaleString('de-DE')} Passagiere (${paxYear})`;
 }
 
+/** Wechselt zwischen KI-Recherche und Wikipedia. */
+function switchButton(text: string, action: () => void): HTMLElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'switch';
+  button.textContent = text;
+  button.addEventListener('click', action);
+  return button;
+}
+
 function showInfo(...content: HTMLElement[]): void {
   info.replaceChildren(...content);
   info.hidden = content.length === 0;
@@ -170,18 +180,29 @@ function airportHeading(airport: Airport): HTMLElement[] {
   ];
 }
 
-async function select(iata: string | undefined, refresh = false): Promise<void> {
+/**
+ * Zeigt die Ziele eines Flughafens. Gespeicherte KI-Recherchen haben Vorrang vor Wikipedia.
+ * "wikipedia" zeigt ausdrücklich die Wikipedia-Ziele, "refresh" liest sie dafür neu ein.
+ */
+async function select(iata: string | undefined, source: 'best' | 'wikipedia' | 'refresh' = 'best'): Promise<void> {
   const airport = iata ? airports.get(iata) : undefined;
   const request = startSelection(airport);
   if (!airport) return showInfo();
   const heading = airportHeading(airport);
-  showInfo(...heading, line('p', refresh ? 'Ziele werden neu eingelesen …' : 'Ziele werden geladen …'));
+  showInfo(...heading, line('p', source === 'refresh' ? 'Ziele werden neu eingelesen …' : 'Ziele werden geladen …'));
+  const stored = await loadResearch(airport.iata);
+  if (request !== selectRequest) return;
+  if (stored && source === 'best') return showStored(airport, stored);
   try {
-    const result = await provider.routesFrom(airport.iata, refresh);
+    const result = await provider.routesFrom(airport.iata, source === 'refresh');
     if (request !== selectRequest) return; // inzwischen wurde etwas anderes gewählt
     drawRoutes(routePaths(result.routes, airports));
     legend.hidden = paths.length === 0;
-    showInfo(...heading, ...routeList(airport, result.source));
+    showInfo(
+      ...heading,
+      ...(stored ? [switchButton(`KI-Recherche vom ${formatDate(stored.retrieved)} anzeigen`, () => showStored(airport, stored))] : []),
+      ...routeList(airport, result.source),
+    );
   } catch (error) {
     console.error(error);
     if (request === selectRequest) {
@@ -233,7 +254,9 @@ function showStored(airport: Airport, stored: StoredResearch): void {
   showInfo(
     ...airportHeading(airport),
     line('p', `Gespeicherte KI-Recherche vom ${formatDate(stored.retrieved)}${stored.complete ? '.' : ', möglicherweise unvollständig.'}`),
-    ...researchNote(stored.model, stored.sources), ...routeList(airport, undefined),
+    ...researchNote(stored.model, stored.sources),
+    switchButton('Ziele aus Wikipedia anzeigen', () => void select(airport.iata, 'wikipedia')),
+    ...routeList(airport, undefined),
   );
 }
 
@@ -456,7 +479,7 @@ element('menu-research').addEventListener('click', () => {
 });
 menuItem.addEventListener('click', () => {
   closeMenu();
-  void select(menuAirport, true);
+  void select(menuAirport, 'refresh');
 });
 map.on('movestart', closeMenu);
 document.addEventListener('pointerdown', (event) => {

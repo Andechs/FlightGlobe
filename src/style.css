@@ -30,6 +30,8 @@ fieldset input:checked + span { background: #14507a; color: #fff; }
 fieldset input:focus-visible + span { outline: 3px solid #ffb52e; outline-offset: -3px; }
 legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+#info .switch { margin: 4px 0; padding: 4px 9px; border: 1px solid #14507a; border-radius: 6px; background: #fff; color: #14507a; font: inherit; font-size: 13px; cursor: pointer; }
+#info .switch:hover, #info .switch:focus-visible { background: #e3edf5; }
 .source { font-size: 12px; color: #4a5763; }
 li p { margin: 0 0 4px; font-size: 12px; color: #4a5763; }
 [hidden] { display: none !important; }

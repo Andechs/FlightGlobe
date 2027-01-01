@@ -65,6 +65,9 @@ Der Dienst speichert Ziele, KI-Modell und Datum je Flughafen in `CACHE_DIR/resea
 Recherche weniger als drei Monate zurück, fragt die App vor einer neuen Suche nach. Ergebnisse von Google bleiben im
 Browser des Nutzers, weil die [Bedingungen](https://ai.google.dev/gemini-api/terms) das Teilen nicht erlauben.
 
+Ein Klick auf einen Flughafen zeigt die gespeicherte KI-Recherche, sonst die Ziele aus Wikipedia. Ein Knopf wechselt
+zwischen beiden.
+
 Die Ergebnisse kommen aus den Browsern der Nutzer. Der Dienst prüft ihre Form, nicht ihren Inhalt, und nimmt höchstens
 60 pro Stunde an. Wer das Speichern einschränken will, schützt `PUT /api/research/*` im Webserver.
 
@@ -76,6 +79,9 @@ Dienst nie. Setzt der Webserver eine Content-Security-Policy, muss `connect-src`
 Anbieter, Modelle und Anfragen stehen in `src/aiProviders.ts`, die Webseiten der Flughäfen in `airports.json`.
 
 ### Betrieb auf einem Server
+
+Die Einstellungen zeigen Version und Datum des Deployments. Das Datum ist der Zeitpunkt von `npm run build`, deshalb
+unmittelbar vor dem Hochladen bauen.
 
 Der Webserver liefert `dist/` aus und leitet `/api/*` an den Dienst weiter. Dieser braucht Node.js ab 22.12, die
 Ordner `server/` und `data/` sowie ein beschreibbares Verzeichnis. Gestartet wird er mit `node server/server.mjs`.

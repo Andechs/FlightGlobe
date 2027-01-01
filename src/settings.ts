@@ -107,5 +107,7 @@ element('settings-clear').addEventListener('click', () => {
 element('settings-cancel').addEventListener('click', () => dialog.close());
 // Schlüssel nicht länger als nötig im Formular halten.
 dialog.addEventListener('close', () => form.reset());
+element('settings-version').textContent = `FlightGlobe ${__APP_VERSION__}, zuletzt bereitgestellt am `
+  + new Date(__BUILD_TIME__).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 element('settings-host').textContent = location.host;
 element('settings-open').addEventListener('click', () => openSettings());
