@@ -20,7 +20,7 @@
   "language": "Language",
   "languageAuto": "Same as browser",
   "aiResearch": "AI research",
-  "aiIntro": "With your own API key, an AI searches the web for current destinations: right-click an airport, then choose “Research current destinations”. The provider bills you for the cost.",
+  "aiIntro": "With your own API key, an AI searches the web for current destinations: right-click an airport, then choose “Research current destinations”. The provider bills you for the cost, an estimated 0.20 to 0.65 US dollars per research with the default models.",
   "maxDuration": "Maximum AI search time",
   "maxDurationUnit": "seconds (10 to 60)",
   "doubleLarge": "Double the research time for large airports (max. 60s)",

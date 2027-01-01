@@ -20,7 +20,7 @@
   "language": "Sprache",
   "languageAuto": "Wie im Browser",
   "aiResearch": "KI-Recherche",
-  "aiIntro": "Mit einem eigenen API-Schlüssel sucht eine KI im Internet nach aktuellen Flugzielen: Rechtsklick auf einen Flughafen, dann „Aktuelle Flugziele recherchieren“. Die Kosten rechnet der Anbieter mit dir ab.",
+  "aiIntro": "Mit einem eigenen API-Schlüssel sucht eine KI im Internet nach aktuellen Flugzielen: Rechtsklick auf einen Flughafen, dann „Aktuelle Flugziele recherchieren“. Die Kosten rechnet der Anbieter mit dir ab, mit den Vorgabemodellen schätzungsweise 0,20 bis 0,65 US-Dollar je Recherche.",
   "maxDuration": "Höchstdauer der KI-Suche",
   "maxDurationUnit": "Sekunden (10 bis 60)",
   "doubleLarge": "Recherchezeit für große Flughäfen verdoppeln (max. 60s)",

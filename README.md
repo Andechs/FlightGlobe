@@ -100,6 +100,9 @@ neue Suche, die das gespeicherte Ergebnis ersetzt.
   Grenze für die gesamte Eingabe bietet keiner der Anbieter. Bei Anthropic liest jeder weitere Schritt einer Recherche die
   bisherigen Seiten aus dem [Cache](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-use-with-prompt-caching).
 
+Vorgegeben sind das neueste Sonnet, Sol und Gemini Flash: Kleinere Modelle fanden zu wenig, größere sind zu teuer. Wer in den
+Einstellungen ein anderes Modell gewählt hat, behält es bei einer neuen Vorgabe.
+
 Anbieter, Modelle und Anfragen stehen in `src/aiProviders.ts`, die Webseiten der Flughäfen in `airports.json`.
 
 ### Statistik
