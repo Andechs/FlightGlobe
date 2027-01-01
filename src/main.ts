@@ -32,7 +32,7 @@ const SCALE_PIXELS = 100;
 /** So schnell wachsen die Linien vom angeklickten Flughafen aus. */
 const DRAW_KM_PER_SECOND = 1000;
 /** Welle während der KI-Recherche: Sie verblasst unterwegs, dann startet die nächste. */
-const SONAR_KM_PER_SECOND = 2000;
+const SONAR_KM_PER_SECOND = 800;
 const SONAR_SECONDS = 4;
 
 const map = new MapLibreMap({
