@@ -35,6 +35,6 @@ export function airportTiers(airports: Iterable<Airport>): Map<string, Tier> {
 export function visibleTier(scaleKm: number): Tier {
   if (scaleKm >= 1000) return 1;
   if (scaleKm >= 300) return 2;
-  if (scaleKm >= 100) return 3;
+  if (scaleKm >= 200) return 3;
   return 4;
 }

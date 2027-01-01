@@ -34,8 +34,8 @@ Maßgeblich sind die Passagiere pro Jahr und die Anzeige der Maßstabsleiste (`s
 | --- | --- |
 | 1000 km und mehr | die 30 größten der Welt |
 | 500 und 300 km | zusätzlich ab 5 Mio. Passagieren |
-| 200 und 100 km | zusätzlich ab 1 Mio. (etwa wie Dortmund) oder groß ohne bekannte Zahl |
-| 50 km und weniger | alle |
+| 200 km | zusätzlich ab 1 Mio. (etwa wie Dortmund) oder groß ohne bekannte Zahl |
+| 100 km und weniger | alle |
 
 Korrekturen und Ergänzungen zu Wikidata stehen mit Quelle in `data/passengers.csv`.
 
