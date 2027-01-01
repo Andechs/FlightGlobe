@@ -45,7 +45,7 @@ function googleTokens(usage: any): AiTokens | undefined {
 /** KI-Anbieter mit Websuche. Der Browser ruft ihn direkt auf, der Schlüssel geht an niemanden sonst. */
 export interface AiProvider {
   label: string;
-  /** Vorgabe, auf Tempo ausgelegt: Die Recherche hat höchstens 60 Sekunden. */
+  /** Vorgabe: mittlere Größe. Kleinere Modelle finden zu wenig, größere sind zu teuer. */
   model: string;
   keyUrl: string;
   note: string;
@@ -60,7 +60,7 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
   // https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool
   anthropic: {
     label: 'Anthropic (Claude)',
-    model: 'claude-haiku-5-5',
+    model: 'claude-sonnet-5-6',
     keyUrl: 'https://platform.claude.com/settings/keys',
     note: t('noteSearchCost'),
     request: (key, model, prompt, seconds) => ({
@@ -112,7 +112,7 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
   // https://developers.openai.com/api/docs/guides/tools-web-search
   openai: {
     label: 'OpenAI (ChatGPT)',
-    model: 'gpt-6-luna',
+    model: 'gpt-6.2-sol',
     keyUrl: 'https://platform.openai.com/api-keys',
     note: t('noteSearchCost'),
     request: (key, model, prompt, seconds) => ({
