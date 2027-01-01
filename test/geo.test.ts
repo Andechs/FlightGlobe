@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import airportList from '../public/data/airports.json';
-import { distanceKm, greatCircle, mergeRoutes, partialLine, pixelDistance, routeFeatures, routePaths, unwrapPolygons } from '../src/geo';
+import { distanceKm, geoCircle, greatCircle, mergeRoutes, partialLine, pixelDistance, routeFeatures, routePaths, unwrapPolygons } from '../src/geo';
 import type { Airport } from '../src/model';
 
 const airports = new Map((airportList as Airport[]).map((a) => [a.iata, a]));
@@ -67,4 +67,12 @@ it('fasst mehrere Funde zum selben Ziel zusammen', () => {
   const found = (name: string, seasonal: boolean) => ({ from: 'DTM', to: 'PMI', airlines: [{ name, seasonal }] });
   const merged = mergeRoutes(mergeRoutes(found('Condor', true), found('Eurowings', true)), found('Condor', false));
   expect(merged.airlines).toEqual([{ name: 'Condor', seasonal: false }, { name: 'Eurowings', seasonal: true }]);
+});
+
+it('zeichnet Kreise mit gleichem Abstand auf der Erdoberfläche, auch über Pol und Datumsgrenze', () => {
+  for (const [iata, km] of [['DTM', 1000], ['DTM', 8000], ['AKL', 3000]] as const) {
+    const ring = geoCircle(get(iata), km);
+    for (const [lon, lat] of ring) expect(distanceKm(get(iata), { lon, lat })).toBeCloseTo(km, 3);
+    for (let i = 1; i < ring.length; i++) expect(Math.abs(ring[i][0] - ring[i - 1][0])).toBeLessThan(180);
+  }
 });

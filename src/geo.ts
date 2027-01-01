@@ -46,6 +46,24 @@ export function greatCircle(a: LonLat, b: LonLat, stepDegrees = 2): Position[] {
   return points;
 }
 
+/** Kreis mit dem Radius km auf der Erdoberfläche. Die Längengrade laufen wie bei greatCircle fortlaufend weiter. */
+export function geoCircle({ lon, lat }: LonLat, km: number, steps = 180): Position[] {
+  const angle = km / EARTH_RADIUS_KM;
+  const points: Position[] = [];
+  let previous = lon;
+  for (let i = 0; i <= steps; i++) {
+    const bearing = (i / steps) * 2 * Math.PI;
+    const sinLat = Math.sin(lat * RAD) * Math.cos(angle) + Math.cos(lat * RAD) * Math.sin(angle) * Math.cos(bearing);
+    const x = Math.cos(angle) - Math.sin(lat * RAD) * sinLat;
+    const y = Math.sin(bearing) * Math.sin(angle) * Math.cos(lat * RAD);
+    let pointLon = lon + Math.atan2(y, x) / RAD;
+    pointLon += 360 * Math.round((previous - pointLon) / 360);
+    points.push([pointLon, Math.asin(Math.max(-1, Math.min(1, sinLat))) / RAD]);
+    previous = pointLon;
+  }
+  return points;
+}
+
 export function airportFeatures(airports: Iterable<Airport>): FeatureCollection<Point> {
   const list = [...airports];
   const tiers = airportTiers(list);

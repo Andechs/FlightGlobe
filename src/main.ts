@@ -6,9 +6,9 @@ import { researchRoutes, type AiAccess } from './aiResearch';
 import { loadBasemap, type BasemapId } from './basemap';
 import {
   addFlightLayers, AIRPORT_LABEL_LAYER, AIRPORT_LAYER, highlightRoute, ROUTE_AIRPORT_LABEL_LAYER, ROUTE_HIT_LAYER, setAirports,
-  setRoutes, showAirports,
+  setRoutes, setSonar, showAirports,
 } from './flightLayers';
-import { airportFeatures, distanceKm, mergeRoutes, pixelDistance, routeFeatures, routePaths, type RoutePath } from './geo';
+import { airportFeatures, distanceKm, geoCircle, mergeRoutes, pixelDistance, routeFeatures, routePaths, type RoutePath } from './geo';
 import type { Airport, Route, RouteProvider, RouteSource } from './model';
 import { formatDate, loadResearch, saveResearch, type StoredResearch } from './researchStore';
 import { routeApi } from './routeApi';
@@ -31,6 +31,9 @@ const legend = element('legend');
 const SCALE_PIXELS = 100;
 /** So schnell wachsen die Linien vom angeklickten Flughafen aus. */
 const DRAW_KM_PER_SECOND = 1000;
+/** Welle während der KI-Recherche: Sie verblasst unterwegs, dann startet die nächste. */
+const SONAR_KM_PER_SECOND = 2000;
+const SONAR_SECONDS = 4;
 
 const map = new MapLibreMap({
   container: 'map',
@@ -51,6 +54,7 @@ let paths: RoutePath[] = [];
 let activeTarget: string | undefined;
 let routePopup: Popup | undefined;
 let animationFrame = 0;
+let sonarFrame = 0;
 /** Wann jede Strecke zu wachsen beginnt, nach Ziel. */
 let drawStart = new Map<string, number>();
 let researchCancel: AbortController | undefined;
@@ -83,9 +87,11 @@ function applyView(): void {
   map.setSky({ 'atmosphere-blend': view === 'globe' ? ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] : 0 });
 }
 
+/** Wer im Betriebssystem Animationen abgeschaltet hat, sieht keine Welle und die Linien sofort. */
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 function drawnKm({ route }: RoutePath): number {
-  // Wer im Betriebssystem Animationen abgeschaltet hat, sieht die Linien sofort.
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return Infinity;
+  if (reducedMotion()) return Infinity;
   return (Math.max(0, performance.now() - (drawStart.get(route.to) ?? 0)) / 1000) * DRAW_KM_PER_SECOND;
 }
 
@@ -99,6 +105,24 @@ function drawRoutes(newPaths: RoutePath[]): void {
   const step = () => {
     setRoutes(map, routeFeatures(paths, drawnKm));
     if (paths.some((path) => drawnKm(path) < path.km)) animationFrame = requestAnimationFrame(step);
+  };
+  step();
+}
+
+function stopSonar(): void {
+  cancelAnimationFrame(sonarFrame);
+  setSonar(map);
+}
+
+/** Sendet vom Flughafen aus Wellen über die Erdoberfläche, bis stopSonar sie beendet. */
+function startSonar(airport: Airport): void {
+  stopSonar();
+  if (reducedMotion()) return;
+  const start = performance.now();
+  const step = () => {
+    const seconds = Math.max(0, (performance.now() - start) / 1000) % SONAR_SECONDS;
+    setSonar(map, geoCircle(airport, seconds * SONAR_KM_PER_SECOND), 1 - seconds / SONAR_SECONDS);
+    sonarFrame = requestAnimationFrame(step);
   };
   step();
 }
@@ -165,6 +189,7 @@ function showInfo(...content: HTMLElement[]): void {
 /** Räumt die bisherige Auswahl ab und wählt den Flughafen. Eine laufende Recherche endet. */
 function startSelection(airport: Airport | undefined): number {
   researchCancel?.abort();
+  stopSonar();
   selected = airport?.iata;
   setActiveRoute(undefined);
   drawRoutes([]);
@@ -281,12 +306,14 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
   show(running);
   const controller = new AbortController();
   researchCancel = controller;
+  startSonar(airport);
   let status: string;
   let complete = false;
   try {
     const result = await researchRoutes(airport, access, controller.signal, {
       route(route) {
         if (request !== selectRequest || !airports.has(route.to)) return;
+        stopSonar();
         found.set(route.to, mergeRoutes(found.get(route.to), route));
         drawRoutes(routePaths([...found.values()], airports));
         show(running);
@@ -300,6 +327,7 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
     status = (error as Error).message;
   }
   if (request !== selectRequest) return; // inzwischen wurde etwas anderes gewählt
+  stopSonar();
   show(status);
   if (!found.size) return;
   const routes = [...found.values()].map(({ to, airlines }) => ({ to, airlines }));
