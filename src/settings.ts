@@ -2,8 +2,6 @@ import { AI_PROVIDERS, type AiProviderId } from './aiProviders';
 import { knownModels } from './aiUsage';
 import type { AiAccess } from './aiResearch';
 import { chooseLanguage, chosenLanguage, formatDateTime, LANGUAGE_NAMES, t } from './i18n';
-import type { Airport } from './model';
-import { isLarge } from './tiers';
 
 /** Eigener Name, weil sich alle Seiten unter derselben Adresse den Browser-Speicher teilen. */
 const STORAGE_KEY = 'flightglobe.ai';
@@ -16,13 +14,11 @@ interface AiSettings {
   models: Partial<Record<AiProviderId, string>>;
   /** Höchstdauer einer Recherche. */
   seconds: number;
-  /** Für große Flughäfen doppelt so lange suchen. */
-  doubleLarge: boolean;
 }
 
 const MIN_SECONDS = 10;
 const MAX_SECONDS = 60;
-const DEFAULTS: AiSettings = { provider: 'anthropic', keys: {}, models: {}, seconds: 45, doubleLarge: false };
+const DEFAULTS: AiSettings = { provider: 'anthropic', keys: {}, models: {}, seconds: 60 };
 /** Vorgabe bis 1.9. Sie wurde mitgespeichert und gilt deshalb nicht als eigene Wahl. */
 const OLD_DEFAULT_SECONDS = 20;
 const isDuration = (value: unknown) => Number.isInteger(value) && Number(value) >= MIN_SECONDS && Number(value) <= MAX_SECONDS;
@@ -49,11 +45,8 @@ function save({ seconds, ...settings }: AiSettings, permanent: boolean): void {
   (permanent ? localStorage : sessionStorage).setItem(STORAGE_KEY, JSON.stringify({ ...settings, duration }));
 }
 
-/** Höchstdauer der Recherche für diesen Flughafen. */
-export function researchSeconds(airport: Airport): number {
-  const { seconds, doubleLarge } = load();
-  return doubleLarge && isLarge(airport) ? Math.min(MAX_SECONDS, seconds * 2) : seconds;
-}
+/** Höchstdauer einer Recherche. */
+export const researchSeconds = () => load().seconds;
 
 /** Zugang zum gewählten KI-Anbieter; undefined, solange dafür kein Schlüssel hinterlegt ist. */
 export function aiAccess(): AiAccess | undefined {
@@ -99,10 +92,9 @@ for (const id of IDS) {
 }
 
 function fill(): void {
-  const { provider, keys, models, seconds, doubleLarge } = load();
+  const { provider, keys, models, seconds } = load();
   element<HTMLSelectElement>('settings-language').value = chosenLanguage() ?? '';
   field('seconds').value = String(seconds);
-  field('double-large').checked = doubleLarge;
   for (const id of IDS) {
     field(`key-${id}`).value = keys[id] ?? '';
     const model = models[id] === AI_PROVIDERS[id].model ? '' : models[id] ?? '';
@@ -132,7 +124,7 @@ form.addEventListener('submit', (event) => {
   // Den Bereich von 10 bis 60 prüft schon das Formularfeld.
   const settings: AiSettings = {
     provider: new FormData(form).get('provider') as AiProviderId, keys: {}, models: {},
-    seconds: field('seconds').valueAsNumber, doubleLarge: field('double-large').checked,
+    seconds: field('seconds').valueAsNumber,
   };
   for (const id of IDS) {
     const key = field(`key-${id}`).value.trim();

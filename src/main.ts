@@ -321,7 +321,7 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
       ...(paths.length ? [...researchNote(access.model, [...sources], suggestions), ...routeList(airport, undefined)] : []),
     );
   };
-  const seconds = researchSeconds(airport);
+  const seconds = researchSeconds();
   const running = t('researchRunning', { seconds });
   show(running);
   const controller = new AbortController();
