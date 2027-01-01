@@ -18,7 +18,7 @@ describe('airportTiers', () => {
 });
 
 it('schaltet an den Werten der Maßstabsleiste um', () => {
-  expect([2500, 1000, 999, 500, 300, 299, 200, 100, 99].map(visibleTier)).toEqual([1, 1, 2, 2, 2, 3, 3, 3, 4]);
+  expect([2500, 1000, 999, 500, 300, 299, 200, 199, 100].map(visibleTier)).toEqual([1, 1, 2, 2, 2, 3, 3, 4, 4]);
 });
 
 it('zählt Flughäfen ab 5 Millionen Passagieren als groß', () => {
