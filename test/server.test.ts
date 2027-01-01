@@ -1,4 +1,4 @@
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -8,6 +8,7 @@ import { createApi } from '../server/api.mjs';
 import { isRecent } from '../server/recent.mjs';
 import { createResearchStore } from '../server/researchStore.mjs';
 import { createRouteStore } from '../server/routeStore.mjs';
+import { createTranslationStore } from '../server/translationStore.mjs';
 import { createUsageStore } from '../server/usageStore.mjs';
 
 const OLD = '2026-01-01T00:00:00.000Z';
@@ -17,7 +18,7 @@ afterEach(() => close());
 
 async function start(load: (iata: string) => Promise<unknown>, options?: { maxPerHour: number }) {
   const cacheDir = await mkdtemp(join(tmpdir(), 'routes-'));
-  const server = createServer(createApi(await createRouteStore(cacheDir, load as never), await createResearchStore(join(cacheDir, 'research'), options), await createUsageStore(cacheDir)));
+  const server = createServer(createApi(await createRouteStore(cacheDir, load as never), await createResearchStore(join(cacheDir, 'research'), options), await createUsageStore(cacheDir), await createTranslationStore(join(cacheDir, 'translations'))));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   close = () => server.close();
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/routes/`;
@@ -131,4 +132,23 @@ it('behält die Zahlen nach einem Neustart und zeigt nur die letzten 30 Tage in 
   await last.countVisit();
   expect(last.summary()).toMatchObject({ since: '2027-01-01', total: 3, airports: [{ iata: 'FRA', count: 1 }] });
   expect(last.summary().days.reduce((sum, d) => sum + d.visits, 0)).toBe(1);
+});
+
+it('zählt Sprachanfragen nur für Sprachen aus der Liste', async () => {
+  const call = await start(vi.fn());
+  expect((await call('../translations/it', 'POST')).status).toBe(200);
+  for (const code of ['de', 'en', 'es', 'fr', 'qq']) expect((await call(`../translations/${code}`, 'POST')).status).toBe(404);
+  expect((await call('../translations/it')).status).toBe(405);
+  expect((await call('../translations/it', 'POST', undefined, { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403);
+});
+
+it('speichert je Sprache nur Anzahl und letzten Zeitpunkt, auch über einen Neustart hinweg', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'translations-'));
+  const at = (iso: string) => createTranslationStore(dir, () => new Date(iso));
+  const first = await at('2027-01-01T12:00:00Z');
+  await Promise.all([first.add('it'), first.add('it'), first.add('pl')]);
+  await (await at('2027-01-02T12:00:00Z')).add('it');
+  expect(JSON.parse(await readFile(join(dir, 'requests.json'), 'utf8'))).toEqual({
+    it: { count: 3, last: '2027-01-02T12:00:00.000Z' }, pl: { count: 1, last: '2027-01-01T12:00:00.000Z' },
+  });
 });

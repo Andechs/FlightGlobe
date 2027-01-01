@@ -84,6 +84,11 @@ dialog h2 { font-size: 18px; }
 #settings .check { display: block; margin-top: 6px; }
 #settings label[hidden] { display: none !important; }
 #settings .language select { margin-left: 6px; }
+#settings .request { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+#settings .request select { max-width: 200px; }
+#settings .request button { padding: 7px 12px; border: 1px solid #8a97a3; border-radius: 8px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+#settings .request button:disabled { opacity: .5; cursor: default; }
+#request-message:empty { display: none; }
 #settings select { min-width: 0; padding: 5px 6px; border: 1px solid #8a97a3; border-radius: 6px; background: #fff; font: inherit; color: inherit; }
 #settings .seconds input { width: 64px; margin: 0 4px; }
 #settings-message:not(:empty) { position: sticky; top: 0; padding: 6px 8px; background: #fff0cc; border-radius: 6px; }

@@ -136,5 +136,10 @@
   "modelName": "Modellname",
   "runUnsourced": "ohne gelesene Quelle",
   "unsourced": "Achtung: Die KI hat keine gelesene Webseite gemeldet. Die Ziele stammen womöglich nur aus ihrem Gedächtnis und können veraltet sein.",
-  "unsourcedNotSaved": "Ohne Quelle wird das Ergebnis nicht gespeichert."
+  "unsourcedNotSaved": "Ohne Quelle wird das Ergebnis nicht gespeichert.",
+  "requestLanguage": "Weitere Sprache anfragen",
+  "requestChoose": "Sprache auswählen",
+  "requestSend": "Anfragen",
+  "requestSent": "Danke, deine Übersetzungsanfrage ist angekommen: {language}.",
+  "requestFailed": "Die Anfrage konnte nicht gesendet werden. Bitte später erneut versuchen."
 }

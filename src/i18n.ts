@@ -1,11 +1,14 @@
 import de from './i18n/de.json';
 import en from './i18n/en.json';
+import es from './i18n/es.json';
+import fr from './i18n/fr.json';
 
-/** Eine weitere Sprache braucht ihre Textdatei hier, eine Namensdatei (scripts/build-names.mjs) und ihren Eintrag in LOCALES. */
-const TEXTS = { de, en } satisfies Record<string, Record<TextKey, string>>;
+/** Eine weitere Sprache braucht ihre Textdatei hier, eine Namensdatei (scripts/build-names.mjs) und ihren Eintrag in LOCALES und LANGUAGE_NAMES.
+ * Aus server/languages.mjs muss sie dann heraus. */
+const TEXTS = { de, en, es, fr } satisfies Record<string, Record<TextKey, string>>;
 /** Zahlen- und Datumsformat, falls der Browser keine Region nennt. */
-const LOCALES: Record<Language, string> = { de: 'de-DE', en: 'en-GB' };
-export const LANGUAGE_NAMES: Record<Language, string> = { de: 'Deutsch', en: 'English' };
+const LOCALES: Record<Language, string> = { de: 'de-DE', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' };
+export const LANGUAGE_NAMES: Record<Language, string> = { de: 'Deutsch', en: 'English', es: 'Español', fr: 'Français' };
 
 export type Language = keyof typeof TEXTS;
 export type TextKey = keyof typeof de;

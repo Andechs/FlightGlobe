@@ -3,6 +3,7 @@ import { BusyError } from './routeStore.mjs';
 
 const PATH = /^\/api\/(routes|research)\/([A-Z0-9]{3})(\/refresh)?$/;
 const USAGE_PATH = /^\/api\/usage(?:\/([A-Z0-9]{3}))?$/;
+const TRANSLATION_PATH = /^\/api\/translations\/([a-z]{2})$/;
 const MAX_BODY = 200_000;
 
 async function readBody(request) {
@@ -29,8 +30,9 @@ async function readBody(request) {
  * GET  /api/usage               Zugriffszahlen der letzten 30 Tage
  * POST /api/usage               Aufruf der App zählen
  * POST /api/usage/FRA           Klick auf einen Flughafen zählen
+ * POST /api/translations/it     Übersetzung in eine weitere Sprache anfragen
  */
-export function createApi(store, research, usage) {
+export function createApi(store, research, usage, translations) {
   return async (request, response) => {
     const send = (status, body) => {
       response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -49,6 +51,21 @@ export function createApi(store, research, usage) {
       if (airport && !store.has(airport)) return send(404, { error: 'Unbekannter Flughafen.' });
       await (airport ? usage.countAirport(airport) : usage.countVisit());
       return send(200, null);
+    }
+
+    const requested = TRANSLATION_PATH.exec(pathname);
+    if (requested) {
+      const [, language] = requested;
+      if (request.method !== 'POST') return send(405, { error: 'Methode nicht erlaubt.' });
+      if (foreign) return send(403, { error: 'Nicht erlaubt.' });
+      if (!translations.has(language)) return send(404, { error: 'Diese Sprache steht nicht zur Auswahl.' });
+      try {
+        await translations.add(language);
+        return send(200, null);
+      } catch (error) {
+        console.error(`Sprachanfrage ${language}: ${error.message}`);
+        return send(500, { error: 'Die Anfrage konnte nicht gespeichert werden.' });
+      }
     }
 
     const match = PATH.exec(pathname);

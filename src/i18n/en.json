@@ -136,5 +136,10 @@
   "modelName": "Model name",
   "runUnsourced": "no source read",
   "unsourced": "Caution: the AI did not report reading any web page. The destinations may come only from its memory and may be outdated.",
-  "unsourcedNotSaved": "Without a source, the result is not saved."
+  "unsourcedNotSaved": "Without a source, the result is not saved.",
+  "requestLanguage": "Request another language",
+  "requestChoose": "Choose a language",
+  "requestSend": "Request",
+  "requestSent": "Thank you, your translation request has arrived: {language}.",
+  "requestFailed": "The request could not be sent. Please try again later."
 }
