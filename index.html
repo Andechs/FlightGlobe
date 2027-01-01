@@ -54,6 +54,11 @@
         <h2 id="settings-title" tabindex="-1" autofocus data-i18n="settings"></h2>
         <p id="settings-message" role="status"></p>
         <label class="language"><span data-i18n="language"></span> <select id="settings-language"><option value="" data-i18n="languageAuto"></option></select></label>
+        <div class="request">
+          <label class="language"><span data-i18n="requestLanguage"></span> <select id="request-language"><option value="" data-i18n="requestChoose"></option></select></label>
+          <button id="request-send" type="button" data-i18n="requestSend" disabled></button>
+        </div>
+        <p id="request-message" class="source" role="status"></p>
         <h3 data-i18n="aiResearch"></h3>
         <p data-i18n="aiIntro"></p>
         <label class="seconds"><span data-i18n="maxDuration"></span> <input type="number" name="seconds" min="10" max="60" step="1" required /> <span data-i18n="maxDurationUnit"></span></label>

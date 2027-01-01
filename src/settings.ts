@@ -1,6 +1,7 @@
 import { AI_PROVIDERS, type AiProviderId } from './aiProviders';
 import { knownModels } from './aiUsage';
 import type { AiAccess } from './aiResearch';
+import './languageRequest';
 import { chooseLanguage, chosenLanguage, formatDateTime, LANGUAGE_NAMES, t } from './i18n';
 
 /** Eigener Name, weil sich alle Seiten unter derselben Adresse den Browser-Speicher teilen. */
