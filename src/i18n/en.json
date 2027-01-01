@@ -141,5 +141,9 @@
   "requestChoose": "Choose a language",
   "requestSend": "Request",
   "requestSent": "Thank you, your translation request has arrived: {language}.",
-  "requestFailed": "The request could not be sent. Please try again later."
+  "requestFailed": "The request could not be sent. Please try again later.",
+  "tipMouse": "Tip: Right-click an airport to open its menu.",
+  "tipTouch": "Tip: Touch and hold an airport to open its menu.",
+  "tipMenu": "There you can reload its destinations or research current ones with AI.",
+  "tipNever": "Do not show this tip again"
 }

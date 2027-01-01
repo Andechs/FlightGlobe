@@ -10,6 +10,7 @@ import {
 } from './flightLayers';
 import { airportFeatures, distanceKm, geoCircle, mergeRoutes, pixelDistance, routeFeatures, routePaths, type RoutePath } from './geo';
 import { formatDate, language, locale, t, tCount, translatePage } from './i18n';
+import { airportClicked, menuOpened } from './menuTip';
 import type { Airport, Route, RouteProvider, RouteSource } from './model';
 import { logRun, openRuns, runText, type ResearchRun } from './researchLog';
 import { loadResearch, saveResearch, type StoredResearch } from './researchStore';
@@ -482,6 +483,7 @@ map.on('click', (event) => {
   const route = iata ? undefined : routeAt(event.point);
   if (iata) {
     count(iata);
+    airportClicked();
     void select(iata);
   }
   else if (route) showRoute(route, event.lngLat);
@@ -538,6 +540,7 @@ map.on('contextmenu', (event) => {
   element('menu-model').textContent = access ? t('menuModel', { model: access.model }) : t('menuNoKey');
   element('menu-last').textContent = '';
   menu.hidden = false;
+  menuOpened();
   // Am Rand so verschieben, dass das Menü ganz im Fenster bleibt.
   const place = () => {
     menu.style.left = `${Math.max(8, Math.min(event.point.x, window.innerWidth - menu.offsetWidth - 8))}px`;

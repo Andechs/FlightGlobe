@@ -141,5 +141,9 @@
   "requestChoose": "Choisir une langue",
   "requestSend": "Demander",
   "requestSent": "Merci, ta demande de traduction est bien arrivée : {language}.",
-  "requestFailed": "La demande n’a pas pu être envoyée. Réessaie plus tard."
+  "requestFailed": "La demande n’a pas pu être envoyée. Réessaie plus tard.",
+  "tipMouse": "Astuce : fais un clic droit sur un aéroport pour ouvrir son menu.",
+  "tipTouch": "Astuce : appuie longuement sur un aéroport pour ouvrir son menu.",
+  "tipMenu": "Tu peux y recharger les destinations ou rechercher les destinations actuelles par IA.",
+  "tipNever": "Ne plus afficher cette astuce"
 }
