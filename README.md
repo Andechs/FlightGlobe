@@ -58,7 +58,8 @@ Das erledigt ein kleiner Dienst in `server/` ohne weitere Abhängigkeiten. `npm 
 ### KI-Recherche
 
 Rechtsklick auf einen Flughafen und „Aktuelle Flugziele recherchieren“ lässt eine KI im Internet suchen, zuerst auf der
-Webseite des Flughafens. Gefundene Strecken erscheinen sofort als Linie, nach 20 Sekunden ist Schluss. Die Ergebnisse
+Webseite des Flughafens. Gefundene Strecken erscheinen sofort als Linie, nach 20 Sekunden ist Schluss.
+In den Einstellungen sind 10 bis 60 Sekunden möglich, für große Flughäfen (ab 5 Mio. Passagieren) auf Wunsch doppelt so viel. Die Ergebnisse
 können Fehler enthalten.
 
 Der Dienst speichert Ziele, KI-Modell und Datum je Flughafen in `CACHE_DIR/research` für alle Nutzer. Liegt die letzte

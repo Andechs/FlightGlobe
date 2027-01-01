@@ -13,7 +13,7 @@ import type { Airport, Route, RouteProvider, RouteSource } from './model';
 import { formatDate, loadResearch, saveResearch, type StoredResearch } from './researchStore';
 import { routeApi } from './routeApi';
 import { isRecent } from '../server/recent.mjs';
-import { aiAccess, openSettings } from './settings';
+import { aiAccess, openSettings, researchSeconds } from './settings';
 import { visibleTier, type Tier } from './tiers';
 
 type View = 'globe' | 'mercator';
@@ -214,7 +214,7 @@ async function select(iata: string | undefined, source: 'best' | 'wikipedia' | '
 const RESEARCH_RESULT = {
   done: 'Recherche abgeschlossen.',
   incomplete: 'Die KI hat vorzeitig aufgehört, die Liste kann unvollständig sein.',
-  timeout: 'Recherche nach 20 Sekunden beendet, die Liste kann unvollständig sein.',
+  timeout: 'Die Suchzeit ist abgelaufen, die Liste kann unvollständig sein.',
 };
 
 const repeatDialog = element<HTMLDialogElement>('repeat');
@@ -275,7 +275,8 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
       ...(paths.length ? [...researchNote(access.model, [...sources], suggestions), ...routeList(airport, undefined)] : []),
     );
   };
-  const running = 'Aktuelle Flugziele werden recherchiert …';
+  const seconds = researchSeconds(airport);
+  const running = `Aktuelle Flugziele werden recherchiert, höchstens ${seconds} Sekunden …`;
   show(running);
   const controller = new AbortController();
   researchCancel = controller;
@@ -291,7 +292,7 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
       },
       source: (url) => { if (/^https?:/.test(url) && URL.canParse(url) && sources.size < MAX_SOURCES) sources.add(url); },
       suggestions: (html) => { suggestions = html; },
-    });
+    }, seconds);
     complete = result === 'done';
     status = complete && !paths.length ? 'Die Recherche hat keine Flugziele gefunden.' : RESEARCH_RESULT[result];
   } catch (error) {

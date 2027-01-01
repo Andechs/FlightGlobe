@@ -10,14 +10,17 @@ export interface AiPart {
   error?: string;
 }
 
+/** Mehr Zeit erlaubt mehr Seitenabrufe und Suchen; die Grundmenge gilt für 20 Sekunden. */
+const uses = (base: number, seconds: number) => Math.round(base * Math.max(1, seconds / 20));
+
 /** KI-Anbieter mit Websuche. Der Browser ruft ihn direkt auf, der Schlüssel geht an niemanden sonst. */
 export interface AiProvider {
   label: string;
-  /** Vorgabe, auf Tempo ausgelegt: Die Recherche hat nur 20 Sekunden. */
+  /** Vorgabe, auf Tempo ausgelegt: Die Recherche hat höchstens 60 Sekunden. */
   model: string;
   keyUrl: string;
   note: string;
-  request(key: string, model: string, prompt: string): { url: string; headers: Record<string, string>; body: unknown };
+  request(key: string, model: string, prompt: string, seconds: number): { url: string; headers: Record<string, string>; body: unknown };
   /** Übersetzt ein Ereignis des Anbieters. */
   parts(event: any): AiPart[];
 }
@@ -31,15 +34,15 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
     model: 'claude-haiku-5-5',
     keyUrl: 'https://platform.claude.com/settings/keys',
     note: 'Etwa 1 Cent je Websuche plus Token.',
-    request: (key, model, prompt) => ({
+    request: (key, model, prompt, seconds) => ({
       url: 'https://api.anthropic.com/v1/messages',
       headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' },
       body: {
         model, stream: true, max_tokens: 16_000, output_config: { effort: 'low' },
         // "direct": ohne den Umweg über Programmcode, der die Ergebnisse filtert. Das spart Zeit.
         tools: [
-          { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 4, max_content_tokens: 40_000, allowed_callers: ['direct'] },
-          { type: 'web_search_20260318', name: 'web_search', max_uses: 3, allowed_callers: ['direct'] },
+          { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: uses(4, seconds), max_content_tokens: 40_000, allowed_callers: ['direct'] },
+          { type: 'web_search_20260318', name: 'web_search', max_uses: uses(3, seconds), allowed_callers: ['direct'] },
         ],
         messages: [{ role: 'user', content: prompt }],
       },
@@ -71,12 +74,12 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
     model: 'gpt-6-luna',
     keyUrl: 'https://platform.openai.com/api-keys',
     note: 'Etwa 1 Cent je Websuche plus Token.',
-    request: (key, model, prompt) => ({
+    request: (key, model, prompt, seconds) => ({
       url: 'https://api.openai.com/v1/responses',
       headers: { Authorization: `Bearer ${key}` },
       body: {
         model, stream: true, store: false, input: prompt, reasoning: { effort: 'low' },
-        tools: [{ type: 'web_search', search_context_size: 'low' }], tool_choice: 'required', max_tool_calls: 5,
+        tools: [{ type: 'web_search', search_context_size: 'low' }], tool_choice: 'required', max_tool_calls: uses(5, seconds),
       },
     }),
     parts(event) {
