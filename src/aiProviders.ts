@@ -22,6 +22,10 @@ const MAX_OUTPUT = 16_000;
 /** Obergrenze für gelesene Seiten, verteilt auf die erlaubten Abrufe. */
 const MAX_PAGE_TOKENS = 100_000;
 const PAGES = 4;
+/** Wikipedia zeigt die App ohnehin; die Recherche soll aktuellere Quellen finden. Google kennt keine solche Sperre. */
+const BLOCKED = ['wikipedia.org', 'wikiwand.com'];
+/** Modelle, die bei geringem Aufwand zu früh aufhören zu lesen. */
+const THOROUGH = ['gpt-6.2-sol'];
 
 /** Mehr Zeit erlaubt mehr Seitenabrufe und Suchen; die Grundmenge gilt für 20 Sekunden. */
 const uses = (base: number, seconds: number) => Math.round(base * Math.max(1, seconds / 20));
@@ -73,8 +77,8 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
         cache_control: { type: 'ephemeral' },
         // "direct": ohne den Umweg über Programmcode, der die Ergebnisse filtert. Das spart Zeit.
         tools: [
-          { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: PAGES, max_content_tokens: MAX_PAGE_TOKENS / PAGES, allowed_callers: ['direct'] },
-          { type: 'web_search_20260318', name: 'web_search', max_uses: uses(3, seconds), allowed_callers: ['direct'] },
+          { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: PAGES, max_content_tokens: MAX_PAGE_TOKENS / PAGES, blocked_domains: BLOCKED, allowed_callers: ['direct'] },
+          { type: 'web_search_20260318', name: 'web_search', max_uses: uses(3, seconds), blocked_domains: BLOCKED, allowed_callers: ['direct'] },
         ],
         messages: [{ role: 'user', content: prompt }],
       },
@@ -120,8 +124,12 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
       headers: { Authorization: `Bearer ${key}` },
       body: {
         // Seiten lassen sich hier nicht kürzen, nur Ausgabe und Zahl der Aufrufe. Den Cache nutzt OpenAI von selbst.
-        model, stream: true, store: false, max_output_tokens: MAX_OUTPUT, input: prompt, reasoning: { effort: 'low' },
-        tools: [{ type: 'web_search', search_context_size: 'low' }], tool_choice: 'required', max_tool_calls: uses(5, seconds),
+        model, stream: true, store: false, max_output_tokens: MAX_OUTPUT, input: prompt,
+        reasoning: { effort: THOROUGH.includes(model) ? 'medium' : 'low' },
+        tools: [{
+          type: 'web_search', search_context_size: THOROUGH.includes(model) ? 'medium' : 'low', filters: { blocked_domains: BLOCKED },
+        }],
+        tool_choice: 'required', max_tool_calls: uses(5, seconds),
       },
     }),
     parts(event) {
@@ -171,7 +179,8 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
       const tokens = { tokens: googleTokens(event.usageMetadata) };
       if (!candidate) return [tokens, ...(event.promptFeedback?.blockReason ? [{ error: t('modelRefused') }] : [])];
       const grounding = candidate.groundingMetadata;
-      const pages = candidate.urlContextMetadata?.urlMetadata ?? [];
+      const pages = (candidate.urlContextMetadata?.urlMetadata ?? [])
+        .filter((p: any) => (p.urlRetrievalStatus ?? 'URL_RETRIEVAL_STATUS_SUCCESS') === 'URL_RETRIEVAL_STATUS_SUCCESS');
       return [
         ...(candidate.content?.parts ?? []).filter((p: any) => p.text && !p.thought).map((p: any) => ({ text: p.text })),
         ...pages.map((p: any) => ({ source: p.retrievedUrl })),

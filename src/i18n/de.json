@@ -20,7 +20,7 @@
   "language": "Sprache",
   "languageAuto": "Wie im Browser",
   "aiResearch": "KI-Recherche",
-  "aiIntro": "Mit einem eigenen API-Schlüssel sucht eine KI im Internet nach aktuellen Flugzielen: Rechtsklick auf einen Flughafen, dann „Aktuelle Flugziele recherchieren“. Die Kosten rechnet der Anbieter mit dir ab, mit den Vorgabemodellen schätzungsweise 0,20 bis 0,65 US-Dollar je Recherche.",
+  "aiIntro": "Mit einem eigenen API-Schlüssel sucht eine KI im Internet nach aktuellen Flugzielen: Rechtsklick auf einen Flughafen, dann „Aktuelle Flugziele recherchieren“. Die Kosten rechnet der Anbieter mit dir ab. Eine einzelne Testsuche für Frankfurt am 1. Januar 2027 kostete mit Sonnet 5.6 etwa 0,20 US-Dollar, mit GPT-6.2 Sol und Gemini 3.8 Flash je etwa 0,07. Andere Suchen können mehr kosten.",
   "maxDuration": "Höchstdauer der KI-Suche",
   "maxDurationUnit": "Sekunden (10 bis 60)",
   "doubleLarge": "Recherchezeit für große Flughäfen verdoppeln (max. 60s)",
@@ -134,5 +134,8 @@
   "runUsageUnknown": "Die Suche brach ab, bevor der KI-Anbieter den Verbrauch gemeldet hat. Websuchen bis dahin: {searches}.",
   "defaultModel": "{model} (Vorgabe)",
   "otherModel": "Anderes Modell",
-  "modelName": "Modellname"
+  "modelName": "Modellname",
+  "runUnsourced": "ohne gelesene Quelle",
+  "unsourced": "Achtung: Die KI hat keine gelesene Webseite gemeldet. Die Ziele stammen womöglich nur aus ihrem Gedächtnis und können veraltet sein.",
+  "unsourcedNotSaved": "Ohne Quelle wird das Ergebnis nicht gespeichert."
 }

@@ -20,7 +20,7 @@
   "language": "Language",
   "languageAuto": "Same as browser",
   "aiResearch": "AI research",
-  "aiIntro": "With your own API key, an AI searches the web for current destinations: right-click an airport, then choose “Research current destinations”. The provider bills you for the cost, an estimated 0.20 to 0.65 US dollars per research with the default models.",
+  "aiIntro": "With your own API key, an AI searches the web for current destinations: right-click an airport, then choose “Research current destinations”. The provider bills you for the cost. A single test search for Frankfurt on 1 January 2027 cost about 0.20 US dollars with Sonnet 5.6 and about 0.07 each with GPT-6.2 Sol and Gemini 3.8 Flash. Other searches may cost more.",
   "maxDuration": "Maximum AI search time",
   "maxDurationUnit": "seconds (10 to 60)",
   "doubleLarge": "Double the research time for large airports (max. 60s)",
@@ -134,5 +134,8 @@
   "runUsageUnknown": "The search stopped before the AI provider reported the usage. Web searches until then: {searches}.",
   "defaultModel": "{model} (default)",
   "otherModel": "Other model",
-  "modelName": "Model name"
+  "modelName": "Model name",
+  "runUnsourced": "no source read",
+  "unsourced": "Caution: the AI did not report reading any web page. The destinations may come only from its memory and may be outdated.",
+  "unsourcedNotSaved": "Without a source, the result is not saved."
 }

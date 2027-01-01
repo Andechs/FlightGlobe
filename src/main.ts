@@ -313,10 +313,11 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
     seconds: 0, result: 'error', routes: 0, usage: { searches: 0, final: false },
   };
   let usageNote: HTMLElement[] = [];
+  let warning = '';
   const show = (status: string) => {
     legend.hidden = paths.length === 0;
     showInfo(
-      ...heading, line('p', status), ...usageNote,
+      ...heading, ...(warning ? [warningLine(warning)] : []), line('p', status), ...usageNote,
       ...(paths.length ? [...researchNote(access.model, [...sources], suggestions), ...routeList(airport, undefined)] : []),
     );
   };
@@ -351,6 +352,7 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
   }
   run.seconds = Math.round(performance.now() - started) / 1000;
   run.routes = found.size;
+  run.sourced = sources.size > 0 || run.usage.searches > 0;
   // Ein abgelehnter Schlüssel oder ein Netzfehler hat nichts gekostet.
   if (run.result !== 'error' || run.usage.tokens || run.usage.searches) {
     logRun(run);
@@ -360,11 +362,22 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
   }
   if (request !== selectRequest) return; // inzwischen wurde etwas anderes gewählt
   stopSonar();
+  if (found.size && !run.sourced) {
+    // Ohne Quelle sind die Ziele womöglich nur erinnert; sie sollen kein gespeichertes Ergebnis ersetzen.
+    warning = t('unsourced');
+    return show(`${status} ${t('unsourcedNotSaved')}`);
+  }
   show(status);
   if (!found.size) return;
   const routes = [...found.values()].map(({ to, airlines }) => ({ to, airlines }));
   const saved = await saveResearch({ iata, provider: access.provider, model: access.model, complete, routes, sources: [...sources] });
   if (request === selectRequest) show(`${status} ${saved}`);
+}
+
+function warningLine(text: string): HTMLElement {
+  const result = line('p', text);
+  result.className = 'warning';
+  return result;
 }
 
 const MAX_SOURCES = 5;

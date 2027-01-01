@@ -22,14 +22,18 @@ interface AiSettings {
 
 const MIN_SECONDS = 10;
 const MAX_SECONDS = 60;
-const DEFAULTS: AiSettings = { provider: 'anthropic', keys: {}, models: {}, seconds: 20, doubleLarge: false };
+const DEFAULTS: AiSettings = { provider: 'anthropic', keys: {}, models: {}, seconds: 45, doubleLarge: false };
+/** Vorgabe bis 1.9. Sie wurde mitgespeichert und gilt deshalb nicht als eigene Wahl. */
+const OLD_DEFAULT_SECONDS = 20;
 const isDuration = (value: unknown) => Number.isInteger(value) && Number(value) >= MIN_SECONDS && Number(value) <= MAX_SECONDS;
 
 function load(): AiSettings {
   try {
-    const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<AiSettings> | null;
+    const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(STORAGE_KEY) ?? 'null') as (Partial<AiSettings> & { duration?: number }) | null;
     if (stored && IDS.includes(stored.provider!)) {
-      return { ...DEFAULTS, ...stored, seconds: isDuration(stored.seconds) ? stored.seconds! : DEFAULTS.seconds };
+      const { duration, ...settings } = stored;
+      const chosen = duration ?? (settings.seconds === OLD_DEFAULT_SECONDS ? undefined : settings.seconds);
+      return { ...DEFAULTS, ...settings, seconds: isDuration(chosen) ? chosen! : DEFAULTS.seconds };
     }
   } catch (error) {
     console.error(error);
@@ -37,10 +41,12 @@ function load(): AiSettings {
   return DEFAULTS;
 }
 
-function save(settings: AiSettings, permanent: boolean): void {
+/** Die Dauer steht nur im Speicher, wenn sie von der Vorgabe abweicht, dann als duration. */
+function save({ seconds, ...settings }: AiSettings, permanent: boolean): void {
+  const duration = seconds === DEFAULTS.seconds ? undefined : seconds;
   localStorage.removeItem(STORAGE_KEY);
   sessionStorage.removeItem(STORAGE_KEY);
-  (permanent ? localStorage : sessionStorage).setItem(STORAGE_KEY, JSON.stringify(settings));
+  (permanent ? localStorage : sessionStorage).setItem(STORAGE_KEY, JSON.stringify({ ...settings, duration }));
 }
 
 /** Höchstdauer der Recherche für diesen Flughafen. */
