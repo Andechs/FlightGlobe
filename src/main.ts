@@ -10,6 +10,7 @@ import {
 } from './flightLayers';
 import { airportFeatures, distanceKm, geoCircle, mergeRoutes, pixelDistance, routeFeatures, routePaths, type RoutePath } from './geo';
 import { formatDate, language, locale, t, tCount, translatePage } from './i18n';
+import { onLongPress } from './longPress';
 import { airportClicked, menuOpened } from './menuTip';
 import type { Airport, Route, RouteProvider, RouteSource } from './model';
 import { logRun, openRuns, runText, type ResearchRun } from './researchLog';
@@ -529,11 +530,12 @@ function closeMenu(): void {
   menu.hidden = true;
 }
 
-map.on('contextmenu', (event) => {
+/** Öffnet das Menü des Flughafens an dieser Stelle; false, wenn dort keiner ist. */
+function openMenu(point: Point): boolean {
   closeMenu();
-  menuAirport = map.getLayer(AIRPORT_LAYER) && airportAt(event.point);
+  menuAirport = map.getLayer(AIRPORT_LAYER) && airportAt(point);
   const airport = menuAirport && airports.get(menuAirport);
-  if (!airport) return;
+  if (!airport) return false;
   cityPopup.remove();
   element('menu-title').textContent = `${cityName(airport)} (${airport.iata})`;
   const access = aiAccess();
@@ -543,8 +545,8 @@ map.on('contextmenu', (event) => {
   menuOpened();
   // Am Rand so verschieben, dass das Menü ganz im Fenster bleibt.
   const place = () => {
-    menu.style.left = `${Math.max(8, Math.min(event.point.x, window.innerWidth - menu.offsetWidth - 8))}px`;
-    menu.style.top = `${Math.max(8, Math.min(event.point.y, window.innerHeight - menu.offsetHeight - 8))}px`;
+    menu.style.left = `${Math.max(8, Math.min(point.x, window.innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(point.y, window.innerHeight - menu.offsetHeight - 8))}px`;
   };
   place();
   menuItem.focus();
@@ -553,7 +555,10 @@ map.on('contextmenu', (event) => {
     element('menu-last').textContent = t('menuLast', { date: formatDate(stored.retrieved), model: stored.model });
     place();
   });
-});
+  return true;
+}
+map.on('contextmenu', (event) => openMenu(event.point));
+onLongPress(map, openMenu);
 element('menu-research').addEventListener('click', () => {
   closeMenu();
   if (menuAirport) void requestResearch(menuAirport);

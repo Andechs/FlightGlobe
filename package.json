@@ -1,6 +1,6 @@
 {
   "name": "flightglobe",
-  "version": "1.12.0",
+  "version": "1.12.1",
   "private": true,
   "description": "Find and visualize flight connections all over the world",
   "license": "MIT",
