@@ -3,12 +3,15 @@ import packageJson from './package.json';
 import { createApi } from './server/api.mjs';
 import { createResearchStore } from './server/researchStore.mjs';
 import { createRouteStore } from './server/routeStore.mjs';
+import { createUsageStore } from './server/usageStore.mjs';
 
 /** Bindet den Streckendienst in "npm run dev" und "npm run preview" ein; auf dem Server läuft er eigenständig. */
 function routeService(): Plugin {
   const attach = async (middlewares: Connect.Server) => {
     const cacheDir = process.env.CACHE_DIR || '.cache/routes';
-    const api = createApi(await createRouteStore(cacheDir), await createResearchStore(`${cacheDir}/research`));
+    const api = createApi(
+      await createRouteStore(cacheDir), await createResearchStore(`${cacheDir}/research`), await createUsageStore(`${cacheDir}/usage`),
+    );
     middlewares.use((request, response, next) => {
       if (request.url?.startsWith('/api/')) void api(request, response);
       else next();
