@@ -23,7 +23,7 @@ const number = (value: number) => value.toLocaleString(locale);
 const dayText = (day: string, month: 'short' | 'long' = 'short') =>
   new Date(`${day}T12:00`).toLocaleDateString(locale, { day: 'numeric', month, year: month === 'long' ? 'numeric' : undefined });
 
-function node(tag: string, className = '', ...children: (Node | string)[]): HTMLElement {
+export function node(tag: string, className = '', ...children: (Node | string)[]): HTMLElement {
   const result = document.createElement(tag);
   result.className = className;
   result.append(...children);

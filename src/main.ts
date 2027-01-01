@@ -11,6 +11,7 @@ import {
 import { airportFeatures, distanceKm, geoCircle, mergeRoutes, pixelDistance, routeFeatures, routePaths, type RoutePath } from './geo';
 import { formatDate, language, locale, t, tCount, translatePage } from './i18n';
 import type { Airport, Route, RouteProvider, RouteSource } from './model';
+import { logRun, openRuns, runText, type ResearchRun } from './researchLog';
 import { loadResearch, saveResearch, type StoredResearch } from './researchStore';
 import { routeApi } from './routeApi';
 import { isRecent } from '../server/recent.mjs';
@@ -307,10 +308,15 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
   const found = new Map<string, Route>();
   const sources = new Set<string>();
   let suggestions = '';
+  const run: ResearchRun = {
+    iata, provider: access.provider, model: access.model, date: new Date().toISOString(),
+    seconds: 0, result: 'error', routes: 0, usage: { searches: 0, final: false },
+  };
+  let usageNote: HTMLElement[] = [];
   const show = (status: string) => {
     legend.hidden = paths.length === 0;
     showInfo(
-      ...heading, line('p', status),
+      ...heading, line('p', status), ...usageNote,
       ...(paths.length ? [...researchNote(access.model, [...sources], suggestions), ...routeList(airport, undefined)] : []),
     );
   };
@@ -322,6 +328,7 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
   startSonar(airport);
   let status: string;
   let complete = false;
+  const started = performance.now();
   try {
     const result = await researchRoutes(airport, access, controller.signal, {
       route(route) {
@@ -333,11 +340,23 @@ async function research(airport: Airport, access: AiAccess): Promise<void> {
       },
       source: (url) => { if (/^https?:/.test(url) && URL.canParse(url) && sources.size < MAX_SOURCES) sources.add(url); },
       suggestions: (html) => { suggestions = html; },
+      usage: (usage) => { run.usage = usage; },
     }, seconds);
+    run.result = result;
     complete = result === 'done';
     status = complete && !paths.length ? t('researchEmpty') : RESEARCH_RESULT[result];
   } catch (error) {
     status = (error as Error).message;
+    if (controller.signal.aborted) run.result = 'cancelled';
+  }
+  run.seconds = Math.round(performance.now() - started) / 1000;
+  run.routes = found.size;
+  // Ein abgelehnter Schlüssel oder ein Netzfehler hat nichts gekostet.
+  if (run.result !== 'error' || run.usage.tokens || run.usage.searches) {
+    logRun(run);
+    const note = line('p', runText(run));
+    note.className = 'source';
+    usageNote = [note, switchButton(t('compareRuns'), openRuns)];
   }
   if (request !== selectRequest) return; // inzwischen wurde etwas anderes gewählt
   stopSonar();

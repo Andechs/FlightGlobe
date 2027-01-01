@@ -1,4 +1,5 @@
 import { AI_PROVIDERS, type AiProviderId } from './aiProviders';
+import { knownModels } from './aiUsage';
 import type { AiAccess } from './aiResearch';
 import { chooseLanguage, chosenLanguage, formatDateTime, LANGUAGE_NAMES, t } from './i18n';
 import type { Airport } from './model';
@@ -61,20 +62,31 @@ const form = element<HTMLFormElement>('settings-form');
 const message = element('settings-message');
 const remember = element<HTMLInputElement>('settings-remember');
 const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+/** Auswahl für ein Modell, das nicht in der Liste steht; der Name kommt dann aus dem Textfeld darunter. */
+const OTHER_MODEL = 'other';
+const showModelName = (id: AiProviderId) => { field(`model-name-${id}`).closest('label')!.hidden = field(`model-${id}`).value !== OTHER_MODEL; };
 
 for (const [value, name] of Object.entries(LANGUAGE_NAMES)) element<HTMLSelectElement>('settings-language').add(new Option(name, value));
 
 for (const id of IDS) {
   const { label, model, keyUrl, note } = AI_PROVIDERS[id];
   const row = element<HTMLTemplateElement>('settings-provider').content.cloneNode(true) as DocumentFragment;
-  const [radio, key, modelInput] = row.querySelectorAll('input');
+  const [radio, key, modelName] = row.querySelectorAll('input');
+  const select = row.querySelector('select')!;
   radio.value = id;
   row.querySelector('strong')!.textContent = label;
   key.name = `key-${id}`;
   // Wer einen Schlüssel einträgt, will diesen Anbieter in der Regel auch nutzen.
   key.addEventListener('input', () => { if (key.value.trim()) radio.checked = true; });
-  modelInput.name = `model-${id}`;
-  modelInput.placeholder = model;
+  modelName.name = `model-name-${id}`;
+  select.name = `model-${id}`;
+  select.add(new Option(t('defaultModel', { model }), ''));
+  for (const name of knownModels(id)) if (name !== model) select.add(new Option(name));
+  select.add(new Option(t('otherModel'), OTHER_MODEL));
+  select.addEventListener('change', () => {
+    showModelName(id);
+    if (key.value.trim()) radio.checked = true;
+  });
   row.querySelector('a')!.href = keyUrl;
   row.querySelector('.source')!.prepend(`${note} `);
   element('settings-providers').append(row);
@@ -87,7 +99,11 @@ function fill(): void {
   field('double-large').checked = doubleLarge;
   for (const id of IDS) {
     field(`key-${id}`).value = keys[id] ?? '';
-    field(`model-${id}`).value = models[id] ?? '';
+    const model = models[id] === AI_PROVIDERS[id].model ? '' : models[id] ?? '';
+    const listed = !model || knownModels(id).includes(model);
+    field(`model-${id}`).value = listed ? model : OTHER_MODEL;
+    field(`model-name-${id}`).value = listed ? '' : model;
+    showModelName(id);
   }
   form.querySelector<HTMLInputElement>(`input[name=provider][value=${provider}]`)!.checked = true;
   remember.checked = sessionStorage.getItem(STORAGE_KEY) === null;
@@ -114,7 +130,8 @@ form.addEventListener('submit', (event) => {
   };
   for (const id of IDS) {
     const key = field(`key-${id}`).value.trim();
-    const model = field(`model-${id}`).value.trim();
+    const choice = field(`model-${id}`).value;
+    const model = choice === OTHER_MODEL ? field(`model-name-${id}`).value.trim() : choice;
     if (/[^\x21-\x7e]/.test(key)) {
       message.textContent = t('keyInvalid', { provider: AI_PROVIDERS[id].label });
       return;
