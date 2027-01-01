@@ -13,92 +13,85 @@
     <main class="panel">
       <header>
         <h1><img src="/logo.svg" alt="FlightGlobe" /></h1>
-        <button id="usage-open" type="button" aria-label="Statistik" title="Statistik">
+        <button id="usage-open" type="button" data-i18n-label="statistics">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
             <path d="M5 20v-6M12 20V4M19 20v-10" />
           </svg>
         </button>
-        <button id="settings-open" type="button" aria-label="Einstellungen" title="Einstellungen">
+        <button id="settings-open" type="button" data-i18n-label="settings">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" />
           </svg>
         </button>
       </header>
       <fieldset id="view">
-        <legend>Ansicht</legend>
-        <label><input type="radio" name="view" value="globe" checked /><span>3D-Globus</span></label>
-        <label><input type="radio" name="view" value="mercator" /><span>2D-Karte</span></label>
+        <legend data-i18n="view"></legend>
+        <label><input type="radio" name="view" value="globe" checked /><span data-i18n="globe"></span></label>
+        <label><input type="radio" name="view" value="mercator" /><span data-i18n="map2d"></span></label>
       </fieldset>
       <fieldset id="basemap">
-        <legend>Kartenbild</legend>
-        <label><input type="radio" name="basemap" value="satellite" checked /><span>Satellit</span></label>
+        <legend data-i18n="basemap"></legend>
+        <label><input type="radio" name="basemap" value="satellite" checked /><span data-i18n="satellite"></span></label>
         <label><input type="radio" name="basemap" value="dark" /><span>Dark</span></label>
         <label><input type="radio" name="basemap" value="fiord" /><span>Fiord</span></label>
         <label><input type="radio" name="basemap" value="positron" /><span>Positron</span></label>
       </fieldset>
-      <p id="hint">Klicke auf einen Flughafen, um seine Direktziele zu sehen.</p>
+      <p id="hint" data-i18n="hint"></p>
       <p id="legend" hidden>
-        <span style="--line: #ffb52e">Ganzjährig</span>
-        <span style="--line: #5fd4ff">Nur saisonal/Charter</span>
+        <span style="--line: #ffb52e" data-i18n="yearRound"></span>
+        <span style="--line: #5fd4ff" data-i18n="seasonalOnly"></span>
       </p>
       <p id="notice" role="status" hidden></p>
       <section id="info" aria-live="polite" hidden></section>
     </main>
     <div id="menu" role="menu" aria-labelledby="menu-title" hidden>
       <p id="menu-title"></p>
-      <button id="menu-refresh" type="button" role="menuitem">Ziele und Airlines neu einlesen<small>Quelle: Wikipedia</small></button>
-      <button id="menu-research" type="button" role="menuitem">Aktuelle Flugziele recherchieren<small id="menu-model"></small><small id="menu-last"></small></button>
+      <button id="menu-refresh" type="button" role="menuitem"><span data-i18n="menuRefresh"></span><small data-i18n="menuRefreshSource"></small></button>
+      <button id="menu-research" type="button" role="menuitem"><span data-i18n="menuResearch"></span><small id="menu-model"></small><small id="menu-last"></small></button>
     </div>
     <dialog id="settings" aria-labelledby="settings-title">
       <form id="settings-form" autocomplete="off">
-        <h2 id="settings-title" tabindex="-1" autofocus>Einstellungen</h2>
+        <h2 id="settings-title" tabindex="-1" autofocus data-i18n="settings"></h2>
         <p id="settings-message" role="status"></p>
-        <h3>KI-Recherche</h3>
-        <p>
-          Mit einem eigenen API-Schlüssel sucht eine KI im Internet nach aktuellen Flugzielen: Rechtsklick auf einen
-          Flughafen, dann „Aktuelle Flugziele recherchieren“. Die Kosten rechnet der Anbieter mit dir ab.
-        </p>
-        <label class="seconds">Höchstdauer der KI-Suche <input type="number" name="seconds" min="10" max="60" step="1" required /> Sekunden (10 bis 60)</label>
-        <label class="check"><input type="checkbox" name="double-large" /> Recherchezeit für große Flughäfen verdoppeln (max. 60s)</label>
-        <p class="source">Groß sind Flughäfen ab 5 Millionen Passagieren im Jahr. Längere Suchen können mehr Ziele finden, aber auch mehr kosten.</p>
-        <h3>API-Schlüssel</h3>
-        <div id="settings-providers" role="radiogroup" aria-label="KI-Anbieter"></div>
-        <label class="check"><input type="checkbox" id="settings-remember" checked /> Schlüssel in diesem Browser merken, sonst nur bis zum Schließen des Tabs</label>
-        <p class="source">
-          Die Schlüssel bleiben in deinem Browser und gehen nur direkt an den jeweiligen Anbieter, nie an unseren Server.
-          Gefundene Ziele werden mit KI-Modell und Datum für alle Nutzer gespeichert, bei Google nur in deinem Browser.
-          Andere Seiten unter <span id="settings-host"></span> könnten sie technisch auslesen. Nimm am besten einen eigenen
-          Schlüssel mit niedrigem Ausgabenlimit.
-        </p>
-        <p><a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutzhinweis</a></p>
+        <label class="language"><span data-i18n="language"></span> <select id="settings-language"><option value="" data-i18n="languageAuto"></option></select></label>
+        <h3 data-i18n="aiResearch"></h3>
+        <p data-i18n="aiIntro"></p>
+        <label class="seconds"><span data-i18n="maxDuration"></span> <input type="number" name="seconds" min="10" max="60" step="1" required /> <span data-i18n="maxDurationUnit"></span></label>
+        <label class="check"><input type="checkbox" name="double-large" /> <span data-i18n="doubleLarge"></span></label>
+        <p class="source" data-i18n="doubleLargeNote"></p>
+        <h3 data-i18n="apiKeys"></h3>
+        <div id="settings-providers" role="radiogroup" data-i18n-label="aiProvider"></div>
+        <label class="check"><input type="checkbox" id="settings-remember" checked /> <span data-i18n="rememberKeys"></span></label>
+        <p class="source" data-i18n="keysNote"></p>
+        <p><a id="settings-privacy" href="./datenschutz.html" target="_blank" rel="noopener" data-i18n="privacy"></a></p>
         <p id="settings-version" class="source"></p>
         <div class="buttons">
-          <button id="settings-clear" type="button">Alle Schlüssel löschen</button>
-          <button id="settings-cancel" type="button">Abbrechen</button>
-          <button type="submit" class="primary">Speichern</button>
+          <button id="settings-clear" type="button" data-i18n="clearKeys"></button>
+          <button id="settings-cancel" type="button" data-i18n="cancel"></button>
+          <button type="submit" class="primary" data-i18n="save"></button>
         </div>
       </form>
     </dialog>
     <dialog id="usage" aria-labelledby="usage-title">
-      <h2 id="usage-title">Statistik</h2>
+      <h2 id="usage-title" data-i18n="statistics"></h2>
       <div id="usage-content" aria-live="polite"></div>
-      <form method="dialog" class="buttons"><button class="primary" autofocus>Schließen</button></form>
+      <form method="dialog" class="buttons"><button class="primary" autofocus data-i18n="close"></button></form>
     </dialog>
     <dialog id="repeat" aria-labelledby="repeat-title">
-      <h2 id="repeat-title">Wirklich neu suchen?</h2>
+      <h2 id="repeat-title" data-i18n="repeatTitle"></h2>
       <p id="repeat-text"></p>
       <form method="dialog" class="buttons">
-        <button value="">Abbrechen</button>
-        <button value="search">Neu suchen</button>
-        <button value="stored" class="primary" autofocus>Gespeicherte Ziele anzeigen</button>
+        <button value="" data-i18n="cancel"></button>
+        <button value="search" data-i18n="repeatSearch"></button>
+        <button value="stored" class="primary" autofocus data-i18n="repeatStored"></button>
       </form>
     </dialog>
     <template id="settings-provider">
       <section>
         <label class="check"><input type="radio" name="provider" /> <strong></strong></label>
-        <label>API-Schlüssel <input type="password" autocomplete="off" spellcheck="false" /></label>
-        <label>Modell <input type="text" autocomplete="off" spellcheck="false" /></label>
-        <p class="source"><a target="_blank" rel="noopener noreferrer">Schlüssel erstellen</a></p>
+        <label><span data-i18n="apiKey"></span> <input type="password" autocomplete="off" spellcheck="false" /></label>
+        <label><span data-i18n="model"></span> <input type="text" autocomplete="off" spellcheck="false" /></label>
+        <p class="source"><a target="_blank" rel="noopener noreferrer" data-i18n="createKey"></a></p>
       </section>
     </template>
     <script type="module" src="/src/main.ts"></script>

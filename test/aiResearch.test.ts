@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { parseRouteLine, researchPrompt, researchRoutes, type AiAccess } from '../src/aiResearch';
+import { t } from '../src/i18n';
 import type { Airport } from '../src/model';
 
 const DTM: Airport = { iata: 'DTM', name: 'Dortmund Airport', city: 'Dortmund', country: 'DE', lon: 7.6, lat: 51.5, size: 2, website: 'https://www.dortmund-airport.de' };
@@ -88,9 +89,9 @@ it('versteht Google', async () => {
 });
 
 it('erklärt abgelehnte Schlüssel und Fehler mitten im Strom', async () => {
-  await expect(run('anthropic', Response.json({ error: { message: 'invalid x-api-key' } }, { status: 401 }))).rejects.toThrow('Schlüssel abgelehnt');
-  await expect(run('google', Response.json({ error: { message: 'API key not valid.' } }, { status: 400 }))).rejects.toThrow('Schlüssel abgelehnt');
-  await expect(run('openai', Response.json({ error: { message: 'x' } }, { status: 429 }))).rejects.toThrow('Guthaben');
+  await expect(run('anthropic', Response.json({ error: { message: 'invalid x-api-key' } }, { status: 401 }))).rejects.toThrow(t('keyRejected'));
+  await expect(run('google', Response.json({ error: { message: 'API key not valid.' } }, { status: 400 }))).rejects.toThrow(t('keyRejected'));
+  await expect(run('openai', Response.json({ error: { message: 'x' } }, { status: 429 }))).rejects.toThrow(t('quotaUsed'));
   await expect(run('anthropic', stream([{ type: 'error', error: { message: 'Overloaded' } }]))).rejects.toThrow('Overloaded');
 });
 

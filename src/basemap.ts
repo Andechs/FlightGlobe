@@ -4,6 +4,7 @@ import type { MultiPolygon, Polygon, FeatureCollection } from 'geojson';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import world from 'world-atlas/countries-110m.json';
 import { unwrapPolygons } from './geo';
+import { language } from './i18n';
 
 export type BasemapId = 'satellite' | 'dark' | 'fiord' | 'positron';
 
@@ -36,14 +37,14 @@ function loadStyle(name: string): Promise<StyleSpecification> {
   return loading;
 }
 
-/** Länder, Orte und Gewässer auf Deutsch, sofern OpenStreetMap einen deutschen Namen kennt. */
-function germanLabels(layer: LayerSpecification): LayerSpecification {
+/** Länder, Orte und Gewässer in der Sprache des Nutzers, sofern OpenStreetMap einen solchen Namen kennt. */
+function localLabels(layer: LayerSpecification): LayerSpecification {
   if (layer.type !== 'symbol' || !['place', 'water_name'].includes(layer['source-layer'] ?? '')) return layer;
   return {
     ...layer,
     layout: {
       ...layer.layout,
-      'text-field': ['coalesce', ['get', 'name:de'], ['get', 'name:latin'], ['get', 'name']],
+      'text-field': ['coalesce', ['get', `name:${language}`], ['get', 'name:latin'], ['get', 'name']],
     },
   };
 }
@@ -62,7 +63,7 @@ function asSatelliteOverlay(layer: LayerSpecification): LayerSpecification[] {
     return [{ ...layer, paint: { ...layer.paint, 'line-color': '#ffffff', 'line-opacity': 0.45 } }];
   }
   if (layer.type === 'symbol' && layer['source-layer'] === 'place') {
-    const label = germanLabels(layer) as typeof layer;
+    const label = localLabels(layer) as typeof layer;
     return [{
       ...label,
       paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,0.75)', 'text-halo-width': 1.2 },
@@ -109,7 +110,7 @@ export async function loadBasemap(id: BasemapId): Promise<Basemap> {
 
   if (id !== 'satellite') {
     if (!loaded) return { style: outline, complete: false };
-    const layers = loaded.layers.map(germanLabels);
+    const layers = loaded.layers.map(localLabels);
     return { style: { ...loaded, layers: id === 'dark' ? layers.map(brighten) : layers }, complete: true };
   }
 

@@ -1,6 +1,6 @@
 {
   "name": "flightglobe",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "private": true,
   "description": "Find and visualize flight connections all over the world",
   "license": "MIT",
@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "update-airports": "node scripts/build-airports.mjs",
+    "update-names": "node scripts/build-names.mjs",
     "prefetch-routes": "node scripts/prefetch-routes.mjs",
     "start": "node server/server.mjs"
   },

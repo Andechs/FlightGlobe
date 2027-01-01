@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 /** Teil einer laufenden KI-Antwort. */
 export interface AiPart {
   text?: string;
@@ -33,7 +35,7 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
     label: 'Anthropic (Claude)',
     model: 'claude-haiku-5-5',
     keyUrl: 'https://platform.claude.com/settings/keys',
-    note: 'Etwa 1 Cent je Websuche plus Token.',
+    note: t('noteSearchCost'),
     request: (key, model, prompt, seconds) => ({
       url: 'https://api.anthropic.com/v1/messages',
       headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' },
@@ -57,11 +59,11 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
           return [{ text: event.delta.text, source: event.delta.citation?.url }];
         case 'message_delta': {
           const reason = event.delta.stop_reason;
-          if (reason === 'refusal') return [{ error: 'Das Modell hat die Anfrage abgelehnt.' }];
+          if (reason === 'refusal') return [{ error: t('modelRefused') }];
           return reason ? [{ end: { complete: reason === 'end_turn' } }] : [];
         }
         case 'error':
-          return [{ error: event.error?.message ?? 'Unbekannter Fehler' }];
+          return [{ error: event.error?.message ?? t('unknownError') }];
         default:
           return [];
       }
@@ -73,7 +75,7 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
     label: 'OpenAI (ChatGPT)',
     model: 'gpt-6-luna',
     keyUrl: 'https://platform.openai.com/api-keys',
-    note: 'Etwa 1 Cent je Websuche plus Token.',
+    note: t('noteSearchCost'),
     request: (key, model, prompt, seconds) => ({
       url: 'https://api.openai.com/v1/responses',
       headers: { Authorization: `Bearer ${key}` },
@@ -95,9 +97,9 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
         case 'response.incomplete':
           return [{ end: { complete: false } }];
         case 'response.failed':
-          return [{ error: event.response?.error?.message ?? 'Unbekannter Fehler' }];
+          return [{ error: event.response?.error?.message ?? t('unknownError') }];
         case 'error':
-          return [{ error: event.message ?? event.error?.message ?? 'Unbekannter Fehler' }];
+          return [{ error: event.message ?? event.error?.message ?? t('unknownError') }];
         default:
           return [];
       }
@@ -109,7 +111,7 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
     label: 'Google (Gemini)',
     model: 'gemini-3.8-flash',
     keyUrl: 'https://aistudio.google.com/apikey',
-    note: 'Die Websuche braucht ein Projekt mit Abrechnung. 5.000 Suchen im Monat sind frei, danach 1,4 Cent je Suche.',
+    note: t('noteGoogle'),
     request: (key, model, prompt) => ({
       url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
       headers: { 'x-goog-api-key': key },
@@ -122,7 +124,7 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
     parts(event) {
       if (event.error) return [{ error: event.error.message }];
       const candidate = event.candidates?.[0];
-      if (!candidate) return event.promptFeedback?.blockReason ? [{ error: 'Das Modell hat die Anfrage abgelehnt.' }] : [];
+      if (!candidate) return event.promptFeedback?.blockReason ? [{ error: t('modelRefused') }] : [];
       const grounding = candidate.groundingMetadata;
       const pages = candidate.urlContextMetadata?.urlMetadata ?? [];
       return [

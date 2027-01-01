@@ -1,4 +1,5 @@
 import type { AiProviderId } from './aiProviders';
+import { formatDate, t } from './i18n';
 import type { RouteAirline } from './model';
 
 /** Gespeichertes Ergebnis einer KI-Recherche, siehe server/researchStore.mjs. */
@@ -48,7 +49,7 @@ export async function saveResearch(result: Omit<StoredResearch, 'retrieved'>): P
   try {
     if (result.provider === 'google') {
       localStorage.setItem(LOCAL_KEY, JSON.stringify({ ...loadLocal(), [iata]: { ...result, retrieved: new Date().toISOString() } }));
-      return 'Nur in diesem Browser gespeichert, weil Google das Teilen nicht erlaubt.';
+      return t('savedLocal');
     }
     const response = await fetch(url(iata), {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -56,12 +57,10 @@ export async function saveResearch(result: Omit<StoredResearch, 'retrieved'>): P
     if (!response.ok) throw new Error(`Speichern: HTTP ${response.status}`);
     const stored = (await response.json()) as StoredResearch;
     return stored.routes.length > result.routes.length
-      ? `Gespeichert bleibt die umfangreichere Recherche vom ${formatDate(stored.retrieved)}.`
-      : 'Für alle Nutzer gespeichert.';
+      ? t('savedKeptOld', { date: formatDate(stored.retrieved) })
+      : t('savedShared');
   } catch (error) {
     console.error(error);
-    return 'Das Ergebnis konnte nicht gespeichert werden.';
+    return t('saveFailed');
   }
 }
-
-export const formatDate = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { dateStyle: 'medium' });

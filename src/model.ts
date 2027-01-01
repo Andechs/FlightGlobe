@@ -3,6 +3,9 @@ export interface Airport {
   iata: string;
   name: string;
   city: string;
+  /** Namen in der Sprache des Nutzers, sofern sie abweichen. */
+  localName?: string;
+  localCity?: string;
   /** ISO-3166-Ländercode, z. B. "DE". */
   country: string;
   lon: number;
