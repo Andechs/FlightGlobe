@@ -85,6 +85,12 @@ Das Säulensymbol zeigt allen Besuchern die Aufrufe pro Tag und die meistgeklick
 Dienst speichert dafür nur Summen in `CACHE_DIR/usage/usage.json`, keine IP-Adressen und keine Cookies. Gezählt werden
 Aufrufe, nicht Besucher, und wer es darauf anlegt, kann die Zahlen hochtreiben.
 
+### Datenschutzhinweis
+
+Die Einstellungen verlinken `public/datenschutz.html`. Der Text beschreibt den Betrieb unter tiredsoft.de, samt Protokollen
+und Löschfristen. Wer FlightGlobe selbst betreibt, muss ihn anpassen. Er muss auch stimmen, wenn ein weiterer Dienst
+dazukommt, den der Browser direkt anspricht.
+
 ### Betrieb auf einem Server
 
 Die Einstellungen zeigen Version und Datum des Deployments. Das Datum ist der Zeitpunkt von `npm run build`, deshalb
