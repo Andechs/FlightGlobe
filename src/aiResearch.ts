@@ -1,4 +1,5 @@
 import { AI_PROVIDERS, type AiPart, type AiProviderId } from './aiProviders';
+import type { AiUsage } from './aiUsage';
 import { t } from './i18n';
 import type { Airport, Route } from './model';
 
@@ -68,6 +69,8 @@ export interface ResearchListener {
   route(route: Route): void;
   source(url: string): void;
   suggestions(html: string): void;
+  /** Bisher bekannter Verbrauch. */
+  usage(usage: AiUsage): void;
 }
 
 /**
@@ -89,7 +92,14 @@ export async function researchRoutes(
       if (route) listener.route(route);
     }
   };
+  const usage: AiUsage = { searches: 0, final: false };
   const handle = (part: AiPart) => {
+    if (part.tokens || part.searches || part.end) {
+      usage.tokens = part.tokens ?? usage.tokens;
+      usage.searches += part.searches ?? 0;
+      usage.final ||= part.end !== undefined;
+      listener.usage({ ...usage });
+    }
     if (part.error) throw new ResearchError(t('providerError', { detail: part.error }));
     if (part.source) listener.source(part.source);
     if (part.suggestions) listener.suggestions(part.suggestions);

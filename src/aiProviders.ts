@@ -1,3 +1,4 @@
+import type { AiTokens } from './aiUsage';
 import { t } from './i18n';
 
 /** Teil einer laufenden KI-Antwort. */
@@ -9,11 +10,37 @@ export interface AiPart {
   suggestions?: string;
   /** Die Antwort ist zu Ende; complete: false, wenn sie vorzeitig aufhörte. */
   end?: { complete: boolean };
+  /** Bisher verbrauchte Tokens, ersetzt frühere Angaben. */
+  tokens?: AiTokens;
+  /** Weitere berechnete Websuchen. */
+  searches?: number;
   error?: string;
 }
 
+/** Obergrenze für die Ausgabe samt Nachdenken. */
+const MAX_OUTPUT = 16_000;
+/** Obergrenze für gelesene Seiten, verteilt auf die erlaubten Abrufe. */
+const MAX_PAGE_TOKENS = 100_000;
+const PAGES = 4;
+
 /** Mehr Zeit erlaubt mehr Seitenabrufe und Suchen; die Grundmenge gilt für 20 Sekunden. */
 const uses = (base: number, seconds: number) => Math.round(base * Math.max(1, seconds / 20));
+
+function openaiTokens(event: any): AiTokens | undefined {
+  const usage = event.response?.usage;
+  if (!usage) return undefined;
+  const { cached_tokens: cacheRead = 0, cache_write_tokens: cacheWrite = 0 } = usage.input_tokens_details ?? {};
+  return { input: usage.input_tokens - cacheRead - cacheWrite, cacheWrite, cacheRead, output: usage.output_tokens };
+}
+
+function googleTokens(usage: any): AiTokens | undefined {
+  if (!usage) return undefined;
+  const cacheRead = usage.cachedContentTokenCount ?? 0;
+  return {
+    input: (usage.promptTokenCount ?? 0) + (usage.toolUsePromptTokenCount ?? 0) - cacheRead, cacheWrite: 0, cacheRead,
+    output: (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0),
+  };
+}
 
 /** KI-Anbieter mit Websuche. Der Browser ruft ihn direkt auf, der Schlüssel geht an niemanden sonst. */
 export interface AiProvider {
@@ -40,10 +67,13 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
       url: 'https://api.anthropic.com/v1/messages',
       headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' },
       body: {
-        model, stream: true, max_tokens: 16_000, output_config: { effort: 'low' },
+        model, stream: true, max_tokens: MAX_OUTPUT, output_config: { effort: 'low' },
+        // Damit legt Anthropic auch jede gelesene Seite im Cache ab, und weitere Schritte derselben Anfrage lesen sie günstiger:
+        // https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-use-with-prompt-caching
+        cache_control: { type: 'ephemeral' },
         // "direct": ohne den Umweg über Programmcode, der die Ergebnisse filtert. Das spart Zeit.
         tools: [
-          { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: uses(4, seconds), max_content_tokens: 40_000, allowed_callers: ['direct'] },
+          { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: PAGES, max_content_tokens: MAX_PAGE_TOKENS / PAGES, allowed_callers: ['direct'] },
           { type: 'web_search_20260318', name: 'web_search', max_uses: uses(3, seconds), allowed_callers: ['direct'] },
         ],
         messages: [{ role: 'user', content: prompt }],
@@ -54,13 +84,22 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
         case 'content_block_start':
           // Text vor und nach einem Werkzeugaufruf gehört nicht in dieselbe Zeile.
           if (event.content_block.type === 'text') return [];
-          return [{ text: '\n' }, { source: event.content_block.content?.url }];
+          return [
+            { text: '\n' }, { source: event.content_block.content?.url },
+            // Ohne Trefferliste ist die Suche gescheitert und kostet nichts.
+            { searches: event.content_block.type === 'web_search_tool_result' && Array.isArray(event.content_block.content) ? 1 : 0 },
+          ];
         case 'content_block_delta':
           return [{ text: event.delta.text, source: event.delta.citation?.url }];
         case 'message_delta': {
-          const reason = event.delta.stop_reason;
-          if (reason === 'refusal') return [{ error: t('modelRefused') }];
-          return reason ? [{ end: { complete: reason === 'end_turn' } }] : [];
+          const { usage, delta: { stop_reason: reason } } = event;
+          // Erst diese Angabe umfasst alle Schritte; message_start kennt nur den ersten.
+          const tokens = usage?.input_tokens === undefined ? undefined : {
+            input: usage.input_tokens, cacheWrite: usage.cache_creation_input_tokens ?? 0,
+            cacheRead: usage.cache_read_input_tokens ?? 0, output: usage.output_tokens,
+          };
+          if (reason === 'refusal') return [{ tokens }, { error: t('modelRefused') }];
+          return [{ tokens }, ...(reason ? [{ end: { complete: reason === 'end_turn' } }] : [])];
         }
         case 'error':
           return [{ error: event.error?.message ?? t('unknownError') }];
@@ -80,7 +119,8 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
       url: 'https://api.openai.com/v1/responses',
       headers: { Authorization: `Bearer ${key}` },
       body: {
-        model, stream: true, store: false, input: prompt, reasoning: { effort: 'low' },
+        // Seiten lassen sich hier nicht kürzen, nur Ausgabe und Zahl der Aufrufe. Den Cache nutzt OpenAI von selbst.
+        model, stream: true, store: false, max_output_tokens: MAX_OUTPUT, input: prompt, reasoning: { effort: 'low' },
         tools: [{ type: 'web_search', search_context_size: 'low' }], tool_choice: 'required', max_tool_calls: uses(5, seconds),
       },
     }),
@@ -91,13 +131,17 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
         case 'response.output_text.annotation.added':
           return [{ source: event.annotation?.url }];
         case 'response.output_item.done':
-          return [{ text: '\n' }, { source: event.item?.action?.url }];
+          // Nur Suchen kosten extra, das Öffnen einer Seite nicht.
+          return [
+            { text: '\n' }, { source: event.item?.action?.url },
+            { searches: event.item?.type === 'web_search_call' && event.item.action?.type === 'search' ? 1 : 0 },
+          ];
         case 'response.completed':
-          return [{ end: { complete: true } }];
+          return [{ tokens: openaiTokens(event) }, { end: { complete: true } }];
         case 'response.incomplete':
-          return [{ end: { complete: false } }];
+          return [{ tokens: openaiTokens(event) }, { end: { complete: false } }];
         case 'response.failed':
-          return [{ error: event.response?.error?.message ?? t('unknownError') }];
+          return [{ tokens: openaiTokens(event) }, { error: event.response?.error?.message ?? t('unknownError') }];
         case 'error':
           return [{ error: event.message ?? event.error?.message ?? t('unknownError') }];
         default:
@@ -118,13 +162,14 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
       body: {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         tools: [{ google_search: {} }, { url_context: {} }],
-        generationConfig: { thinkingConfig: { thinkingLevel: 'low' } },
+        generationConfig: { maxOutputTokens: MAX_OUTPUT, thinkingConfig: { thinkingLevel: 'low' } },
       },
     }),
     parts(event) {
       if (event.error) return [{ error: event.error.message }];
       const candidate = event.candidates?.[0];
-      if (!candidate) return event.promptFeedback?.blockReason ? [{ error: t('modelRefused') }] : [];
+      const tokens = { tokens: googleTokens(event.usageMetadata) };
+      if (!candidate) return [tokens, ...(event.promptFeedback?.blockReason ? [{ error: t('modelRefused') }] : [])];
       const grounding = candidate.groundingMetadata;
       const pages = candidate.urlContextMetadata?.urlMetadata ?? [];
       return [
@@ -132,6 +177,7 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
         ...pages.map((p: any) => ({ source: p.retrievedUrl })),
         ...(grounding?.groundingChunks ?? []).map((c: any) => ({ source: c.web?.uri })),
         { suggestions: grounding?.searchEntryPoint?.renderedContent },
+        tokens, { searches: grounding?.webSearchQueries?.length },
         ...(candidate.finishReason ? [{ end: { complete: candidate.finishReason === 'STOP' } }] : []),
       ];
     },

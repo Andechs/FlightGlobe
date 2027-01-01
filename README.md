@@ -86,6 +86,20 @@ Browser spricht direkt mit dem Anbieter; der Schlüssel liegt nur im Browser-Spe
 Dienst nie. Setzt der Webserver eine Content-Security-Policy, muss `connect-src` die drei Anbieter erlauben:
 `https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com`.
 
+#### Verbrauch und Kosten
+
+Nach jeder Recherche stehen Tokens, Websuchen und Kosten beim Ergebnis. „Recherchen vergleichen“, dort und in den
+Einstellungen, zeigt die letzten 100 Recherchen dieses Browsers mit Modell, Dauer und Trefferzahl. Sie überstehen auch eine
+neue Suche, die das gespeicherte Ergebnis ersetzt.
+
+- Die Preise in `src/aiUsage.ts` sind Listenpreise von [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing),
+  [OpenAI](https://developers.openai.com/api/docs/pricing) und [Google](https://aistudio.google.com/docs/pricing), Stand
+  1. Januar 2027. Bei anderen Modellen erscheinen nur die Tokens.
+- Nach einem Abbruch wegen der Höchstdauer melden Anthropic und OpenAI keinen Verbrauch.
+- Die Ausgabe ist auf 16.000 Tokens begrenzt, bei Anthropic zusätzlich der Inhalt gelesener Seiten auf etwa 100.000. Eine
+  Grenze für die gesamte Eingabe bietet keiner der Anbieter. Bei Anthropic liest jeder weitere Schritt einer Recherche die
+  bisherigen Seiten aus dem [Cache](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-use-with-prompt-caching).
+
 Anbieter, Modelle und Anfragen stehen in `src/aiProviders.ts`, die Webseiten der Flughäfen in `airports.json`.
 
 ### Statistik
