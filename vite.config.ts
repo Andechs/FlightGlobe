@@ -1,4 +1,5 @@
 import { defineConfig, type Connect, type Plugin } from 'vite';
+import packageJson from './package.json';
 import { createApi } from './server/api.mjs';
 import { createResearchStore } from './server/researchStore.mjs';
 import { createRouteStore } from './server/routeStore.mjs';
@@ -23,6 +24,11 @@ function routeService(): Plugin {
 export default defineConfig({
   // Relative Pfade, damit der Build auch in einem Unterverzeichnis läuft.
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(packageJson.version),
+    // Gilt als Datum des Deployments: Gebaut wird unmittelbar vor dem Hochladen.
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [routeService()],
   worker: { format: 'es' },
   build: { chunkSizeWarningLimit: 1500 },
