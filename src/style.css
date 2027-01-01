@@ -6,7 +6,7 @@ body {
   background: #05080f;
 }
 body[data-view='mercator'] { background: #0b2a4a; }
-#map { position: absolute; inset: 0; }
+#map { position: absolute; inset: 0; -webkit-touch-callout: none; -webkit-user-select: none; }
 
 .panel {
   position: absolute; z-index: 2; top: 12px; left: 12px;

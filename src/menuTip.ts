@@ -28,12 +28,9 @@ function setDone(done: boolean): void {
   }
 }
 
-/** Langes Drücken öffnet das Menü unter Android, aber nicht auf iPhone und iPad; ein iPad meldet sich als Mac. */
-const hasMenu = () => !touch || !/iPhone|iPad|Macintosh/.test(navigator.userAgent);
-
 /** Zählt Linksklicks auf Flughäfen und zeigt den Hinweis höchstens einmal je Besuch. */
 export function airportClicked(): void {
-  if (++clicks < CLICKS || !hasMenu() || isDone()) return;
+  if (++clicks < CLICKS || isDone()) return;
   clicks = -Infinity;
   document.getElementById('menu-tip-text')!.textContent = `${t(touch ? 'tipTouch' : 'tipMouse')} ${t('tipMenu')}`;
   tip.hidden = false;
