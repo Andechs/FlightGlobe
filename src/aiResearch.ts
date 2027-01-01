@@ -1,8 +1,6 @@
 import { AI_PROVIDERS, type AiPart, type AiProviderId } from './aiProviders';
 import type { Airport, Route } from './model';
 
-export const RESEARCH_LIMIT_MS = 20_000;
-
 export interface AiAccess {
   provider: AiProviderId;
   key: string;
@@ -12,13 +10,13 @@ export interface AiAccess {
 /** Fehler mit einem Text für die Anzeige. */
 export class ResearchError extends Error {}
 
-export function researchPrompt({ iata, name, city, country, website }: Airport, today: Date): string {
+export function researchPrompt({ iata, name, city, country, website }: Airport, today: Date, seconds: number): string {
   const start = website
     ? `Start with the airport's own website: open ${website} and go to its destinations or flight schedule page.`
     : `Find the airport's own website and open its destinations or flight schedule page.`;
   return `List the destinations with nonstop passenger flights from ${name} (${iata}), ${city}, ${country}, operating now or in the next six months. Today is ${today.toISOString().slice(0, 10)}.
 ${start} If that page is unreadable or incomplete, search the web for another current source.
-You have only about 15 seconds: use as few tool calls as possible and start writing as soon as you have the first results.
+You have only about ${seconds - 5} seconds: use as few tool calls as possible and start writing as soon as you have the first results.
 Use only what you find on these pages, never your memory. Leave out destinations you did not find there.
 Write nothing except one line per destination and airline, in this format:
 IATA code of the destination|airline|yes if seasonal or charter only, otherwise no
@@ -73,14 +71,14 @@ export interface ResearchListener {
 
 /**
  * Lässt die KI aktuelle Ziele suchen und meldet jede Strecke sofort. Ergebnis: ob die Antwort
- * vollständig ist oder nach 20 Sekunden abgebrochen wurde. Wirft ResearchError bei Fehlern.
+ * vollständig ist oder nach der Höchstdauer abgebrochen wurde. Wirft ResearchError bei Fehlern.
  */
 export async function researchRoutes(
-  airport: Airport, access: AiAccess, cancel: AbortSignal, listener: ResearchListener, limitMs = RESEARCH_LIMIT_MS,
+  airport: Airport, access: AiAccess, cancel: AbortSignal, listener: ResearchListener, seconds: number,
 ): Promise<'done' | 'incomplete' | 'timeout'> {
   const provider = AI_PROVIDERS[access.provider];
-  const limit = AbortSignal.timeout(limitMs);
-  const { url, headers, body } = provider.request(access.key, access.model, researchPrompt(airport, new Date()));
+  const limit = AbortSignal.timeout(seconds * 1000);
+  const { url, headers, body } = provider.request(access.key, access.model, researchPrompt(airport, new Date(), seconds), seconds);
   let text = '';
   const readLines = (final = false) => {
     const lines = text.split('\n');

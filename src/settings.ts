@@ -1,5 +1,7 @@
 import { AI_PROVIDERS, type AiProviderId } from './aiProviders';
 import type { AiAccess } from './aiResearch';
+import type { Airport } from './model';
+import { isLarge } from './tiers';
 
 /** Eigener Name, weil sich alle Seiten unter derselben Adresse den Browser-Speicher teilen. */
 const STORAGE_KEY = 'flightglobe.ai';
@@ -10,21 +12,39 @@ interface AiSettings {
   keys: Partial<Record<AiProviderId, string>>;
   /** Nur Abweichungen von der Vorgabe. */
   models: Partial<Record<AiProviderId, string>>;
+  /** Höchstdauer einer Recherche. */
+  seconds: number;
+  /** Für große Flughäfen doppelt so lange suchen. */
+  doubleLarge: boolean;
 }
+
+const MIN_SECONDS = 10;
+const MAX_SECONDS = 60;
+const DEFAULTS: AiSettings = { provider: 'anthropic', keys: {}, models: {}, seconds: 20, doubleLarge: false };
+const isDuration = (value: unknown) => Number.isInteger(value) && Number(value) >= MIN_SECONDS && Number(value) <= MAX_SECONDS;
 
 function load(): AiSettings {
   try {
-    const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(STORAGE_KEY) ?? 'null') as AiSettings | null;
-    if (stored && IDS.includes(stored.provider)) return { provider: stored.provider, keys: stored.keys ?? {}, models: stored.models ?? {} };
+    const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<AiSettings> | null;
+    if (stored && IDS.includes(stored.provider!)) {
+      return { ...DEFAULTS, ...stored, seconds: isDuration(stored.seconds) ? stored.seconds! : DEFAULTS.seconds };
+    }
   } catch (error) {
     console.error(error);
   }
-  return { provider: 'anthropic', keys: {}, models: {} };
+  return DEFAULTS;
 }
 
-function clear(): void {
+function save(settings: AiSettings, permanent: boolean): void {
   localStorage.removeItem(STORAGE_KEY);
   sessionStorage.removeItem(STORAGE_KEY);
+  (permanent ? localStorage : sessionStorage).setItem(STORAGE_KEY, JSON.stringify(settings));
+}
+
+/** Höchstdauer der Recherche für diesen Flughafen. */
+export function researchSeconds(airport: Airport): number {
+  const { seconds, doubleLarge } = load();
+  return doubleLarge && isLarge(airport) ? Math.min(MAX_SECONDS, seconds * 2) : seconds;
 }
 
 /** Zugang zum gewählten KI-Anbieter; undefined, solange dafür kein Schlüssel hinterlegt ist. */
@@ -58,7 +78,9 @@ for (const id of IDS) {
 }
 
 function fill(): void {
-  const { provider, keys, models } = load();
+  const { provider, keys, models, seconds, doubleLarge } = load();
+  field('seconds').value = String(seconds);
+  field('double-large').checked = doubleLarge;
   for (const id of IDS) {
     field(`key-${id}`).value = keys[id] ?? '';
     field(`model-${id}`).value = models[id] ?? '';
@@ -75,7 +97,11 @@ export function openSettings(hint = ''): void {
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
-  const settings: AiSettings = { provider: new FormData(form).get('provider') as AiProviderId, keys: {}, models: {} };
+  // Den Bereich von 10 bis 60 prüft schon das Formularfeld.
+  const settings: AiSettings = {
+    provider: new FormData(form).get('provider') as AiProviderId, keys: {}, models: {},
+    seconds: field('seconds').valueAsNumber, doubleLarge: field('double-large').checked,
+  };
   for (const id of IDS) {
     const key = field(`key-${id}`).value.trim();
     const model = field(`model-${id}`).value.trim();
@@ -91,8 +117,7 @@ form.addEventListener('submit', (event) => {
     return;
   }
   try {
-    clear();
-    (remember.checked ? localStorage : sessionStorage).setItem(STORAGE_KEY, JSON.stringify(settings));
+    save(settings, remember.checked);
     dialog.close();
   } catch (error) {
     console.error(error);
@@ -100,7 +125,7 @@ form.addEventListener('submit', (event) => {
   }
 });
 element('settings-clear').addEventListener('click', () => {
-  clear();
+  save({ ...load(), keys: {} }, sessionStorage.getItem(STORAGE_KEY) === null);
   fill();
   message.textContent = 'Alle Schlüssel sind aus diesem Browser gelöscht.';
 });

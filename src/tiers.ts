@@ -10,6 +10,9 @@ const TOP_COUNT = 30;
 const LARGE_PASSENGERS = 5_000_000;
 const MEDIUM_PASSENGERS = 1_000_000;
 
+/** Großer Flughafen: dieselbe Grenze wie für den Maßstab 500 km. */
+export const isLarge = ({ pax }: Airport) => pax !== undefined && pax >= LARGE_PASSENGERS;
+
 /** Stuft Flughäfen nach ihren jährlichen Passagieren ein. */
 export function airportTiers(airports: Iterable<Airport>): Map<string, Tier> {
   const sorted = [...airports].sort((a, b) => (b.pax ?? 0) - (a.pax ?? 0));

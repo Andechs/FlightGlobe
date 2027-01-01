@@ -74,8 +74,10 @@ dialog h2 { font-size: 18px; }
 #settings h3 { margin: 12px 0 0; font-size: 15px; }
 #settings section { margin: 10px 0; padding: 10px 12px; border: 1px solid #c6ced5; border-radius: 8px; }
 #settings section:has(input:checked) { border-color: #14507a; background: #f1f6fa; }
-#settings label:not(.check) { display: grid; grid-template-columns: 100px 1fr; align-items: center; margin-top: 6px; }
+#settings label:not(.check, .seconds) { display: grid; grid-template-columns: 100px 1fr; align-items: center; margin-top: 6px; }
 #settings input:not([type='radio'], [type='checkbox']) { min-width: 0; padding: 6px 8px; border: 1px solid #8a97a3; border-radius: 6px; font: inherit; }
+#settings .check { display: block; margin-top: 6px; }
+#settings .seconds input { width: 64px; margin: 0 4px; }
 #settings-message:not(:empty) { position: sticky; top: 0; padding: 6px 8px; background: #fff0cc; border-radius: 6px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .buttons button { padding: 7px 12px; border: 1px solid #8a97a3; border-radius: 7px; background: #fff; font: inherit; color: inherit; cursor: pointer; }

@@ -26,7 +26,7 @@ async function run(provider: AiAccess['provider'], response: Response) {
     route: ({ to, airlines }) => found.push(`${to} ${airlines.map((a) => `${a.name}${a.seasonal ? ' (S)' : ''}`)}`),
     source: (url) => sources.push(url),
     suggestions: (html) => suggestions.push(html),
-  });
+  }, 20);
   return { result, found, sources, suggestions, call: fetchMock.mock.calls[0] };
 }
 afterEach(() => vi.unstubAllGlobals());
@@ -40,8 +40,8 @@ it('liest nur Zeilen im vereinbarten Format', () => {
 });
 
 it('nennt der KI die Webseite des Flughafens', () => {
-  expect(researchPrompt(DTM, new Date('2027-01-05'))).toContain('open https://www.dortmund-airport.de');
-  expect(researchPrompt({ ...DTM, website: undefined }, new Date())).toContain("Find the airport's own website");
+  expect(researchPrompt(DTM, new Date('2027-01-05'), 20)).toContain('open https://www.dortmund-airport.de');
+  expect(researchPrompt({ ...DTM, website: undefined }, new Date(), 20)).toContain("Find the airport's own website");
 });
 
 it('versteht Anthropic', async () => {
@@ -104,6 +104,6 @@ it('hört nach der Höchstdauer auf und behält, was schon gefunden ist', async 
   const found: string[] = [];
   const result = await researchRoutes(DTM, access('openai'), new AbortController().signal, {
     route: ({ to }) => found.push(to), source: () => {}, suggestions: () => {},
-  }, 200);
+  }, 0.2);
   expect({ result, found }).toEqual({ result: 'timeout', found: ['PMI'] });
 });
