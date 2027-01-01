@@ -148,12 +148,13 @@ it('rechnet Kosten nur mit bekanntem Preis und Verbrauch aus', () => {
   expect(cost('openai', 'gpt-6.2-sol', { searches: 2, final: false })).toBeUndefined();
 });
 
-it('schließt Wikipedia aus und lässt Sol gründlicher lesen', () => {
+it('schließt Wikipedia aus und lässt Sol und Flash gründlicher lesen', () => {
   const body = (provider: AiAccess['provider'], model: string) => AI_PROVIDERS[provider].request('k', model, 'p', 45).body as any;
   for (const tool of body('anthropic', 'claude-sonnet-5-6').tools) expect(tool.blocked_domains).toContain('wikipedia.org');
   const sol = body('openai', 'gpt-6.2-sol');
   expect(sol.tools[0].filters.blocked_domains).toContain('wikipedia.org');
   expect([sol.reasoning.effort, body('openai', 'gpt-6.3-astra').reasoning.effort]).toEqual(['medium', 'low']);
+  expect(body('google', 'gemini-3.8-flash').generationConfig.thinkingConfig.thinkingLevel).toBe('medium');
 });
 
 it('zählt bei Google nur gelesene Seiten als Quelle', async () => {

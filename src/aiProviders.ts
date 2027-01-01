@@ -25,7 +25,7 @@ const PAGES = 4;
 /** Wikipedia zeigt die App ohnehin; die Recherche soll aktuellere Quellen finden. Google kennt keine solche Sperre. */
 const BLOCKED = ['wikipedia.org', 'wikiwand.com'];
 /** Modelle, die bei geringem Aufwand zu früh aufhören zu lesen. */
-const THOROUGH = ['gpt-6.2-sol'];
+const THOROUGH = ['gpt-6.2-sol', 'gemini-3.8-flash'];
 
 /** Mehr Zeit erlaubt mehr Seitenabrufe und Suchen; die Grundmenge gilt für 20 Sekunden. */
 const uses = (base: number, seconds: number) => Math.round(base * Math.max(1, seconds / 20));
@@ -170,7 +170,7 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
       body: {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         tools: [{ google_search: {} }, { url_context: {} }],
-        generationConfig: { maxOutputTokens: MAX_OUTPUT, thinkingConfig: { thinkingLevel: 'low' } },
+        generationConfig: { maxOutputTokens: MAX_OUTPUT, thinkingConfig: { thinkingLevel: THOROUGH.includes(model) ? 'medium' : 'low' } },
       },
     }),
     parts(event) {
