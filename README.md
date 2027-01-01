@@ -2,7 +2,7 @@
 Find and visualize flight connections all over the world
 
 FlightGlobe zeigt Flughäfen und Flugverbindungen auf einem 3D-Globus oder einer 2D-Karte, wahlweise über
-Satellitenbildern oder einer Straßenkarte. Ein Klick auf einen Flughafen zeigt dessen Direktziele und die Airlines.
+Satellitenbildern oder einer dunklen, blaugrauen oder hellen Karte (Dark, Fiord, Positron). Ein Klick auf einen Flughafen zeigt dessen Direktziele und die Airlines.
 
 > Die Strecken stammen aus Wikipedia. Sie sind kein Flugplan, können veraltet oder unvollständig sein und
 > enthalten keine Codeshares.
@@ -140,5 +140,5 @@ Der Code steht unter der MIT-Lizenz. Für die Daten gelten eigene Bedingungen:
 | Webseiten der Flughäfen | [Wikidata](https://www.wikidata.org) | CC0 |
 | Strecken (`data/routes`, Zwischenspeicher) | [Wikipedia](https://en.wikipedia.org), Artikel siehe `article` in jeder Datei | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), **nicht MIT** |
 | Satellitenbilder | [EOxCloudless 2025](https://cloudless.eox.at) | CC BY-NC-SA 4.0, **nur nichtkommerziell** |
-| Straßenkarte, Ortsnamen | [OpenFreeMap](https://openfreemap.org), OpenMapTiles, OpenStreetMap | Quellenangabe nötig |
+| Karten Dark, Fiord und Positron, Ortsnamen | [OpenFreeMap](https://openfreemap.org), OpenMapTiles, OpenStreetMap | Quellenangabe nötig |
 | Umrisse (Rückfallebene) | [Natural Earth](https://www.naturalearthdata.com) | gemeinfrei |

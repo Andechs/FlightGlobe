@@ -5,9 +5,11 @@ import type { GeometryCollection, Topology } from 'topojson-specification';
 import world from 'world-atlas/countries-110m.json';
 import { unwrapPolygons } from './geo';
 
-export type BasemapId = 'satellite' | 'streets';
+export type BasemapId = 'satellite' | 'dark' | 'fiord' | 'positron';
 
-const STREETS_URL = 'https://tiles.openfreemap.org/styles/liberty';
+const STYLES_URL = 'https://tiles.openfreemap.org/styles';
+/** Liefert Grenzen und Ortsnamen über dem Satellitenbild. */
+const OVERLAY_STYLE = 'liberty';
 const GLYPHS_URL = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 // Sentinel-2 cloudless: Auflösung 10 m pro Pixel, nur für nichtkommerzielle Nutzung.
 const SATELLITE_TILES =
@@ -15,19 +17,23 @@ const SATELLITE_TILES =
 const SATELLITE_ATTRIBUTION =
   '<a href="https://cloudless.eox.at">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)';
 
-let streets: Promise<StyleSpecification> | undefined;
+const styles = new Map<string, Promise<StyleSpecification>>();
 
-function loadStreets(): Promise<StyleSpecification> {
-  streets ??= fetch(STREETS_URL)
+/** Lädt einen Stil von OpenFreeMap, jeden nur einmal. */
+function loadStyle(name: string): Promise<StyleSpecification> {
+  const known = styles.get(name);
+  if (known) return known;
+  const loading = fetch(`${STYLES_URL}/${name}`)
     .then((response) => {
       if (!response.ok) throw new Error(`Kartenstil: HTTP ${response.status}`);
       return response.json() as Promise<StyleSpecification>;
     })
     .catch((error: unknown) => {
-      streets = undefined; // beim nächsten Umschalten erneut versuchen
+      styles.delete(name); // beim nächsten Umschalten erneut versuchen
       throw error;
     });
-  return streets;
+  styles.set(name, loading);
+  return loading;
 }
 
 /** Länder, Orte und Gewässer auf Deutsch, sofern OpenStreetMap einen deutschen Namen kennt. */
@@ -40,6 +46,15 @@ function germanLabels(layer: LayerSpecification): LayerSpecification {
       'text-field': ['coalesce', ['get', 'name:de'], ['get', 'name:latin'], ['get', 'name']],
     },
   };
+}
+
+/** Der Stil "dark" ist für Flugstrecken zu dunkel: Meer, Grenzen und Namen werden heller. */
+function brighten(layer: LayerSpecification): LayerSpecification {
+  const source = layer['source-layer' as keyof LayerSpecification];
+  if (layer.type === 'fill' && source === 'water') return { ...layer, paint: { ...layer.paint, 'fill-color': '#262c36' } };
+  if (layer.type === 'line' && source === 'boundary') return { ...layer, paint: { ...layer.paint, 'line-color': '#5a5f68' } };
+  if (layer.type === 'symbol' && source === 'place') return { ...layer, paint: { ...layer.paint, 'text-color': '#a3a8b0' } };
+  return layer;
 }
 
 function asSatelliteOverlay(layer: LayerSpecification): LayerSpecification[] {
@@ -87,14 +102,15 @@ export interface Basemap {
 
 export async function loadBasemap(id: BasemapId): Promise<Basemap> {
   const outline = outlineStyle();
-  const loaded = await loadStreets().catch((error: unknown) => {
+  const loaded = await loadStyle(id === 'satellite' ? OVERLAY_STYLE : id).catch((error: unknown) => {
     console.warn('OpenFreeMap nicht erreichbar', error);
     return undefined;
   });
 
-  if (id === 'streets') {
+  if (id !== 'satellite') {
     if (!loaded) return { style: outline, complete: false };
-    return { style: { ...loaded, layers: loaded.layers.map(germanLabels) }, complete: true };
+    const layers = loaded.layers.map(germanLabels);
+    return { style: { ...loaded, layers: id === 'dark' ? layers.map(brighten) : layers }, complete: true };
   }
 
   return {
